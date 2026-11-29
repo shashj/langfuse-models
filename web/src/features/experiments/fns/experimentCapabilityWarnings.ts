@@ -5,7 +5,13 @@ import {
 } from "@/src/features/model-registry/validation";
 
 export type CapabilityWarning = {
-  code: "vision" | "tools" | "jsonMode" | "contextWindow" | "datasetUnchecked";
+  code:
+    | "vision"
+    | "tools"
+    | "jsonMode"
+    | "contextWindow"
+    | "datasetUnchecked"
+    | "modelUnavailable";
   message: string;
 };
 

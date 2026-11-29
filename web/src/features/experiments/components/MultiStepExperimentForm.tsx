@@ -24,6 +24,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type UseFormReturn } from "react-hook-form";
 import { api } from "@/src/utils/api";
 import { experimentCapabilityWarnings } from "@/src/features/experiments/fns/experimentCapabilityWarnings";
+import { experimentModelFallbackWarning } from "@/src/features/experiments/fns/experimentModelFallbackWarning";
 import { classifyTrpcToastError } from "@/src/utils/trpcErrorClassification";
 import { type RegistryModelRow } from "@/src/features/model-registry/validation";
 import { useModelParams } from "@/src/features/playground/page/hooks/useModelParams";
@@ -392,8 +393,8 @@ export const MultiStepExperimentForm = ({
   // Warnings about the registry model, once the dataset facts they need are known. They wait for
   // a registry entry: a model chosen from the connection lists has no declared capabilities.
   const registryModel = api.modelRegistry.getById.useQuery(
-    { projectId, id: registryModelId as string },
-    { enabled: Boolean(registryModelId), refetchOnWindowFocus: false },
+    { projectId, id: registryRef?.id as string },
+    { enabled: Boolean(registryRef), refetchOnWindowFocus: false },
   );
   const datasetStats = api.experiments.datasetInputStats.useQuery(
     {
@@ -407,15 +408,29 @@ export const MultiStepExperimentForm = ({
       staleTime: 1000 * 60 * 5,
     },
   );
-  const capabilityWarnings = registryModel.data
-    ? experimentCapabilityWarnings({
-        model: registryModel.data,
-        // Null when the check gave up or failed, which the warnings report; undefined while loading.
-        datasetStats: datasetStats.isError ? null : datasetStats.data,
-        promptHasTools: selectedPromptToolConfig.status === "valid",
-        structuredOutputEnabled,
-      })
-    : [];
+  // The entry the form could not start from, because it has no connection.
+  const modelFallbackWarning =
+    registryModel.data && !activeRegistryModel
+      ? experimentModelFallbackWarning({
+          model: registryModel.data,
+          using: {
+            provider: modelParams.provider.value,
+            model: modelParams.model.value,
+          },
+        })
+      : null;
+  const capabilityWarnings = [
+    ...(modelFallbackWarning ? [modelFallbackWarning] : []),
+    ...(registryModel.data && activeRegistryModel
+      ? experimentCapabilityWarnings({
+          model: registryModel.data,
+          // Null when the check gave up or failed, which the warnings report; undefined while loading.
+          datasetStats: datasetStats.isError ? null : datasetStats.data,
+          promptHasTools: selectedPromptToolConfig.status === "valid",
+          structuredOutputEnabled,
+        })
+      : []),
+  ];
 
   const datasets = api.datasets.allDatasetMeta.useQuery(
     { projectId },
@@ -668,6 +683,7 @@ export const MultiStepExperimentForm = ({
         : null,
       onSelect: (entry: RegistryModelRow | null) =>
         setRegistryChoice({ promptId: promptIdFromHook, entry }),
+      notice: modelFallbackWarning?.message ?? null,
     },
   };
   const structuredOutputState = {
