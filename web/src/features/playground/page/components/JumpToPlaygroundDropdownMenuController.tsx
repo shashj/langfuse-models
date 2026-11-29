@@ -24,6 +24,8 @@ import {
   getWindowState,
   setWindowState,
 } from "@/src/features/playground/page/storage/windowStorage";
+import { getConnectionProblem } from "@/src/features/model-registry/connectionProblem";
+import { showErrorToast } from "@/src/features/notifications/showErrorToast";
 import { usePostHogClientCapture } from "@/src/features/posthog-analytics/usePostHogClientCapture";
 import useProjectIdFromURL from "@/src/hooks/useProjectIdFromURL";
 import {
@@ -220,6 +222,24 @@ export function useJumpToPlayground(
         }
       }
 
+      // A prompt whose model cannot be applied opens the playground on its default model, which
+      // would otherwise go unnoticed.
+      const problem = registryModel.data
+        ? getConnectionProblem(registryModel.data)
+        : null;
+      if (props.source === "prompt" && problem) {
+        showErrorToast(
+          "Prompt model not available",
+          `${problem.reason}, so the playground opened with its default model instead. Add the connection, or choose a model in the playground.`,
+          {
+            errorOrigin: "frontend",
+            errorCategory: "product_state",
+            operation: "playground.model_unavailable",
+          },
+          "WARNING",
+        );
+      }
+
       // Use requestAnimationFrame to ensure the state update has been processed
       requestAnimationFrame(() => {
         try {
@@ -244,6 +264,8 @@ export function useJumpToPlayground(
       clearAllCache,
       projectId,
       props.analyticsEventName,
+      props.source,
+      registryModel.data,
       router,
       stableWindowId,
       windowIds,

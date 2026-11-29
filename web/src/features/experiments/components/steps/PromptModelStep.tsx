@@ -30,6 +30,7 @@ import {
   type LlmSchema,
 } from "@langfuse/shared";
 import { Switch } from "@/src/components/design-system/Switch/Switch";
+import { StatusMessage } from "@/src/components/design-system/StatusMessage/StatusMessage";
 import { api } from "@/src/utils/api";
 import { CardDescription } from "@/src/components/ui/card";
 import { cn } from "@/src/utils/tailwind";
@@ -292,6 +293,13 @@ export const PromptModelStep: React.FC<PromptModelStepProps> = ({
           value={registryModel.value}
           onSelect={registryModel.onSelect}
         />
+        {registryModel.notice && (
+          <StatusMessage
+            level="WARNING"
+            message={registryModel.notice}
+            size="compact"
+          />
+        )}
         <CardDescription>
           Start from a model in your registry. Its connection, defaults and
           capabilities fill the model fields below, which you can still change.

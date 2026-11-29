@@ -71,6 +71,8 @@ type ModelState = {
   registryModel: {
     value: { id: string; label: string } | null;
     onSelect: (entry: RegistryModelRow | null) => void;
+    /** Set when the entry the run should start from could not be used and the form fell back. */
+    notice: string | null;
   };
 };
 
