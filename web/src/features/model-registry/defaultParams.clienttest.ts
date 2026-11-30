@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { MAX_PROVIDER_OPTIONS_CHARS } from "@/src/features/model-registry/validation";
+
 import {
   defaultParamsFromFields,
   fieldsFromDefaultParams,
@@ -44,5 +46,18 @@ describe("registry default params", () => {
     expect(providerOptionsError("{not json")).toMatch(/valid JSON/);
     expect(providerOptionsError('["high"]')).toMatch(/JSON object/);
     expect(providerOptionsError('"high"')).toMatch(/JSON object/);
+  });
+
+  it("limits how large provider options can be", () => {
+    const sized = (chars: number) =>
+      JSON.stringify({ note: "x".repeat(chars - '{"note":""}'.length) });
+
+    expect(sized(MAX_PROVIDER_OPTIONS_CHARS)).toHaveLength(
+      MAX_PROVIDER_OPTIONS_CHARS,
+    );
+    expect(providerOptionsError(sized(MAX_PROVIDER_OPTIONS_CHARS))).toBeNull();
+    expect(providerOptionsError(sized(MAX_PROVIDER_OPTIONS_CHARS + 1))).toMatch(
+      /limited to 10,000 characters/,
+    );
   });
 });

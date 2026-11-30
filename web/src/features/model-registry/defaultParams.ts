@@ -1,4 +1,8 @@
 import { JSONObjectSchema, type ZodModelConfig } from "@langfuse/shared";
+import {
+  MAX_PROVIDER_OPTIONS_CHARS,
+  PROVIDER_OPTIONS_TOO_LARGE,
+} from "@/src/features/model-registry/validation";
 import type { z } from "zod";
 
 export type RegistryDefaultParams = z.infer<typeof ZodModelConfig>;
@@ -41,9 +45,13 @@ export function fieldsFromDefaultParams(
 export function providerOptionsError(text: string): string | null {
   if (text.trim() === "") return null;
   try {
-    return JSONObjectSchema.safeParse(JSON.parse(text)).success
-      ? null
-      : 'Enter a JSON object, for example {"reasoning_effort": "high"}';
+    const parsed = JSONObjectSchema.safeParse(JSON.parse(text));
+    if (!parsed.success) {
+      return 'Enter a JSON object, for example {"reasoning_effort": "high"}';
+    }
+    return JSON.stringify(parsed.data).length > MAX_PROVIDER_OPTIONS_CHARS
+      ? PROVIDER_OPTIONS_TOO_LARGE
+      : null;
   } catch {
     return "Enter valid JSON";
   }
