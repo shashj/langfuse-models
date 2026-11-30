@@ -118,6 +118,73 @@ describe("create experiment jobs", () => {
     );
   });
 
+  test("runs an experiment whose metadata carries a registry model id and a key this worker does not know", async () => {
+    const { projectId } = await createOrgProjectAndApiKey();
+    const datasetId = randomUUID();
+    const runId = randomUUID();
+    const promptId = randomUUID();
+
+    await prisma.prompt.create({
+      data: {
+        id: promptId,
+        projectId,
+        name: "Test Prompt",
+        prompt: "Hello {{name}}",
+        type: "text",
+        version: 1,
+        createdBy: "test-user",
+      },
+    });
+    await prisma.dataset.create({
+      data: { id: datasetId, projectId, name: "Test Dataset" },
+    });
+    // What a newer web writes: the registry model the run started from, and a key that this
+    // worker has never heard of. Both must be ignored, not turn the run into a validation error,
+    // because web and worker do not deploy at the same moment.
+    await prisma.datasetRuns.create({
+      data: {
+        id: runId,
+        name: "Test Run",
+        projectId,
+        datasetId,
+        metadata: {
+          prompt_id: promptId,
+          provider: "openai",
+          model: "gpt-3.5-turbo",
+          model_params: { temperature: 0 },
+          registry_model_id: randomUUID(),
+          key_from_a_newer_web: true,
+        },
+      },
+    });
+    await createDatasetItem({
+      projectId,
+      datasetId,
+      input: { name: "World" },
+    });
+    await prisma.llmApiKeys.create({
+      data: {
+        id: randomUUID(),
+        projectId,
+        provider: "openai",
+        adapter: LLMAdapter.OpenAI,
+        displaySecretKey: "test-key",
+        secretKey: encrypt("test-key"),
+      },
+    });
+
+    const result = await createExperimentJobClickhouse({
+      event: { projectId, datasetId, runId },
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(mockLogger.error).not.toHaveBeenCalledWith(
+      "Failed to validate and setup experiment",
+      expect.anything(),
+    );
+    expect(vi.mocked(generateLLMText)).toHaveBeenCalled();
+  });
+
   test("handles experiment validation failure (missing prompt_id) without throwing", async () => {
     const { projectId } = await createOrgProjectAndApiKey();
     const datasetId = randomUUID();
