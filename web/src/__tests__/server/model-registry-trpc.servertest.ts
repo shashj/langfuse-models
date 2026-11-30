@@ -356,6 +356,61 @@ describe("model registry tRPC router", () => {
     expect((await read())?.model?.modelId).toBe("after-edit");
   });
 
+  describe("prompt cache rotation on edit", () => {
+    // Cached prompts carry the model's provider, id and default params and nothing else, so only
+    // a change to one of those has to rotate the project's cache epoch.
+    const setUp = async () => {
+      const { projectId, caller } = await createCaller();
+      const model = await caller.modelRegistry.upsert(
+        baseModel(projectId, {
+          modelId: "stable-id",
+          defaultParams: { temperature: 0.2, top_p: 0.9 },
+        }),
+      );
+      const epochKey = `prompt_cache_epoch:${projectId}`;
+      await redis?.set(epochKey, "marker");
+      const edit = (changes: object) =>
+        caller.modelRegistry.upsert({
+          ...baseModel(projectId, {
+            modelId: "stable-id",
+            defaultParams: { temperature: 0.2, top_p: 0.9 },
+          }),
+          id: model.id,
+          ...changes,
+        });
+      return { epoch: () => redis?.get(epochKey), edit };
+    };
+
+    it("leaves the cache alone when nothing a cached prompt carries changes", async () => {
+      const { epoch, edit } = await setUp();
+
+      await edit({
+        displayName: "After",
+        description: "Now described",
+        status: "deprecated",
+        contextWindow: 1000,
+        maxOutputTokens: 100,
+        capabilities: { tools: false },
+        // The same params in another key order are not a change.
+        defaultParams: { top_p: 0.9, temperature: 0.2 },
+      });
+
+      expect(await epoch()).toBe("marker");
+    });
+
+    it.each([
+      ["model id", { modelId: "renamed" }],
+      ["provider", { provider: "other-connection" }],
+      ["default params", { defaultParams: { temperature: 0.7 } }],
+    ])("rotates the cache when the %s changes", async (_what, changes) => {
+      const { epoch, edit } = await setUp();
+
+      await edit(changes);
+
+      expect(await epoch()).not.toBe("marker");
+    });
+  });
+
   it("reports generation usage through the pricing link, per project", async () => {
     const { projectId, caller } = await createCaller();
     const { projectId: otherProjectId } = await createCaller();

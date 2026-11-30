@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { z } from "zod";
 
 import { LangfuseConflictError, LangfuseNotFoundError } from "@langfuse/shared";
@@ -60,23 +61,32 @@ export async function saveRegistryModel(params: {
   };
 
   try {
-    if (id) {
-      const existing = await prisma.registryModel.findFirst({
-        where: { id, projectId },
-        select: { id: true },
-      });
-      if (!existing) {
-        throw new LangfuseNotFoundError("Registry model not found");
-      }
+    const existing = id
+      ? await prisma.registryModel.findFirst({
+          where: { id, projectId },
+          select: { provider: true, modelId: true, defaultParams: true },
+        })
+      : null;
+    if (id && !existing) {
+      throw new LangfuseNotFoundError("Registry model not found");
     }
 
     const model = id
       ? await prisma.registryModel.update({ where: { id }, data })
       : await prisma.registryModel.create({ data: { ...data, projectId } });
 
-    // Cached prompts carry their model's provider, id and default params.
-    // A new model has no prompts yet, so only an edit can make them stale.
-    if (id) {
+    // Cached prompts carry their model's provider, id and default params and nothing else, so
+    // only an edit of one of those makes them stale. A new model has no prompts yet. The cache
+    // epoch covers the whole project, so an unrelated edit would otherwise drop every prompt.
+    if (
+      existing &&
+      (existing.provider !== data.provider ||
+        existing.modelId !== data.modelId ||
+        !isDeepStrictEqual(
+          existing.defaultParams ?? null,
+          fields.defaultParams ?? null,
+        ))
+    ) {
       await new PromptService(prisma, redis).invalidateCache({ projectId });
     }
 
