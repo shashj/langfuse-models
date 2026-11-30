@@ -31,8 +31,14 @@ describe("attributeUsage", () => {
       entries: [base, dated],
       rows: [row("gpt-4o", 10, day(2)), row("gpt-4o-2024-08-06", 3, day(5))],
     });
-    expect(usage.base).toEqual({ lastUsed: day(2), generationsInWindow: 10 });
-    expect(usage.dated).toEqual({ lastUsed: day(5), generationsInWindow: 3 });
+    expect(usage.base).toMatchObject({
+      lastUsed: day(2),
+      generationsInWindow: 10,
+    });
+    expect(usage.dated).toMatchObject({
+      lastUsed: day(5),
+      generationsInWindow: 3,
+    });
   });
 
   it("shares generations of an unregistered variant between the entries on that definition", () => {
@@ -68,7 +74,54 @@ describe("attributeUsage", () => {
       rows: [],
     });
     expect(usage).toEqual({
-      base: { lastUsed: null, generationsInWindow: 0 },
+      base: { lastUsed: null, generationsInWindow: 0, otherModelNames: [] },
     });
+  });
+
+  it("lists the model names of the other entries on the same definition, which the entry does not count", () => {
+    const unrelated: UsageEntry = {
+      id: "unrelated",
+      modelId: "claude",
+      pricingModelId: "other-price",
+    };
+    const unpriced: UsageEntry = {
+      id: "unpriced",
+      modelId: "no-price",
+      pricingModelId: null,
+    };
+    const usage = attributeUsage({
+      entries: [base, dated, unrelated, unpriced],
+      rows: [],
+    });
+
+    expect(usage.base?.otherModelNames).toEqual(["gpt-4o-2024-08-06"]);
+    expect(usage.dated?.otherModelNames).toEqual(["gpt-4o"]);
+    expect(usage.unrelated?.otherModelNames).toEqual([]);
+    expect(usage.unpriced).toBeUndefined();
+  });
+
+  it("keeps what an entry's link filters out in step with what its count leaves out", () => {
+    const third: UsageEntry = {
+      id: "third",
+      modelId: "gpt-4o-mini-alias",
+      pricingModelId: "price",
+    };
+    const entries = [base, dated, third];
+    const rows = [
+      row("gpt-4o", 10),
+      row("gpt-4o-2024-08-06", 3),
+      row("gpt-4o-2024-11-20", 7), // registered by no entry: every entry counts it
+    ];
+    const usage = attributeUsage({ entries, rows });
+
+    for (const entry of entries) {
+      // The link opens the definition's generations without the names in `otherModelNames`.
+      const shownByLink = rows
+        .filter(
+          (r) => !usage[entry.id].otherModelNames.includes(r.providedModelName),
+        )
+        .reduce((sum, r) => sum + r.generations, 0);
+      expect(shownByLink).toBe(usage[entry.id].generationsInWindow);
+    }
   });
 });

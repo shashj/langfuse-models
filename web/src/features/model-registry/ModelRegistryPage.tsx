@@ -188,6 +188,10 @@ export default function ModelRegistryPage() {
                       projectId,
                       provider: model.provider,
                       modelId: model.modelId,
+                      registryModelId: model.id,
+                      matchByRegistryId:
+                        experimentUsage.data?.[model.id]?.underOtherName ??
+                        false,
                       dateRange,
                     }),
                   )
@@ -198,6 +202,8 @@ export default function ModelRegistryPage() {
                     getRegistryModelGenerationsHref({
                       projectId,
                       pricingModelId: model.pricingModel.id,
+                      otherModelNames:
+                        usage.data?.[model.id]?.otherModelNames ?? [],
                       isV4,
                       dateRange,
                     }),

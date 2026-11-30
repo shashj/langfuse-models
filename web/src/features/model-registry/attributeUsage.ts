@@ -25,7 +25,9 @@ export type UsageRow = {
  * model name as its model id, only that entry gets it. Otherwise the generation counts for every
  * entry that shares the definition.
  *
- * Entries without a pricing definition are left out of the result, so callers can tell "no
+ * `otherModelNames` is that rule from the entry's side: the generations of its definition whose
+ * model name is none of those names are exactly the ones it counts. Entries without a pricing
+ * definition are left out of the result, so callers can tell "no
  * pricing" from "no usage".
  */
 export function attributeUsage(params: {
@@ -36,7 +38,21 @@ export function attributeUsage(params: {
   const usage: Record<string, RegistryModelUsage> = {};
   for (const entry of params.entries) {
     if (entry.pricingModelId) {
-      usage[entry.id] = { lastUsed: null, generationsInWindow: 0 };
+      usage[entry.id] = {
+        lastUsed: null,
+        generationsInWindow: 0,
+        otherModelNames: [
+          ...new Set(
+            params.entries
+              .filter(
+                (other) =>
+                  other.pricingModelId === entry.pricingModelId &&
+                  other.modelId !== entry.modelId,
+              )
+              .map((other) => other.modelId),
+          ),
+        ],
+      };
     }
   }
 

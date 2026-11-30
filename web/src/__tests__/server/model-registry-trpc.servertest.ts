@@ -578,6 +578,7 @@ describe("model registry tRPC router", () => {
     expect(before[linked.id]).toEqual({
       lastUsed: null,
       generationsInWindow: 0,
+      otherModelNames: [],
     });
   });
 
@@ -778,7 +779,12 @@ describe("model registry tRPC router", () => {
         experiments: 0,
         datasets: 0,
         lastRun: null,
+        underOtherName: false,
       });
+      // One of the runs counted for "By id" ran on a model id the entry no longer has, so a
+      // filter on the entry's current provider and model would miss it. The others did not.
+      expect(usage[byId.id].underOtherName).toBe(true);
+      expect(usage[byPair.id].underOtherName).toBe(false);
     });
 
     it("counts every experiment, however many there are", async () => {
@@ -1023,6 +1029,9 @@ describe("model registry tRPC router", () => {
       });
       expect(usage[base.id].generationsInWindow).toBe(2);
       expect(usage[dated.id].generationsInWindow).toBe(1);
+      // Each entry says which names the other owns, so its link can leave them out.
+      expect(usage[base.id].otherModelNames).toEqual([dated.modelId]);
+      expect(usage[dated.id].otherModelNames).toEqual([base.modelId]);
 
       const found = await caller.modelRegistry.lookup({
         projectId,
