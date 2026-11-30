@@ -1,5 +1,6 @@
 import {
   ZodModelConfig,
+  type ModelConfig,
   type Prompt,
   type UIModelParams,
 } from "@langfuse/shared";
@@ -33,8 +34,52 @@ export function modelFormDefaults(
   };
 }
 
-/** The `registryModelId` and `modelParams` the create mutation expects. */
-export function modelSubmitValues(values: PromptModelFormValues) {
+/**
+ * Params a version can carry that the form has no field for. They are kept as they are when a new
+ * version is made from one that sets them, instead of being dropped without a word.
+ */
+export type UnexposedModelParams = Pick<
+  ModelConfig,
+  "maxReasoningTokens" | "providerOptions"
+>;
+
+/** The params of a stored version that the form has no field for. */
+export function unexposedModelParams(
+  modelParams: unknown,
+): UnexposedModelParams {
+  const parsed = ZodModelConfig.safeParse(modelParams ?? {});
+  if (!parsed.success) return {};
+  const { maxReasoningTokens, providerOptions } = parsed.data;
+  return {
+    ...(maxReasoningTokens !== undefined ? { maxReasoningTokens } : {}),
+    ...(providerOptions !== undefined ? { providerOptions } : {}),
+  };
+}
+
+/** The params the playground had enabled that the form has no field for. */
+export function unexposedPlaygroundParams(
+  params: Partial<UIModelParams> | undefined,
+): UnexposedModelParams {
+  const maxReasoningTokens = params?.maxReasoningTokens;
+  const providerOptions = params?.providerOptions;
+  return {
+    ...(maxReasoningTokens?.enabled
+      ? { maxReasoningTokens: maxReasoningTokens.value }
+      : {}),
+    ...(providerOptions?.enabled
+      ? { providerOptions: providerOptions.value }
+      : {}),
+  };
+}
+
+/**
+ * The `registryModelId` and `modelParams` the create mutation expects. `unexposed` are the params
+ * without a form field, sent along with the ones typed in.
+ */
+export function modelSubmitValues(
+  values: PromptModelFormValues,
+  unexposed: UnexposedModelParams = {},
+) {
   const registryModelId =
     !values.registryModelId || values.registryModelId === NO_MODEL
       ? null
@@ -47,6 +92,7 @@ export function modelSubmitValues(values: PromptModelFormValues) {
     temperature: toNumber(values.modelTemperature),
     top_p: toNumber(values.modelTopP),
     max_tokens: toNumber(values.modelMaxTokens),
+    ...unexposed,
   };
   const hasParams = Object.values(params).some((value) => value !== undefined);
 

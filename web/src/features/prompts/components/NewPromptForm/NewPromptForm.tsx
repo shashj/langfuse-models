@@ -34,6 +34,9 @@ import {
   modelFormDefaults,
   modelFormValuesFromPlayground,
   modelSubmitValues,
+  unexposedModelParams,
+  unexposedPlaygroundParams,
+  type UnexposedModelParams,
 } from "./promptModelFormValues";
 import { ReviewPromptDialogController } from "./ReviewPromptDialogController";
 import {
@@ -106,6 +109,30 @@ export const NewPromptForm: React.FC<NewPromptFormProps> = (props) => {
     defaultValues,
   });
 
+  // Params of the version this one starts from that the form has no field for, and the model
+  // they belong to. They are sent along only while that model is still chosen: they were set for
+  // it, and provider options in particular mean nothing to another provider.
+  const preservedModelParams = useRef<{
+    registryModelId: string | null;
+    params: UnexposedModelParams;
+  }>({
+    registryModelId: initialPrompt?.registryModelId ?? null,
+    params: unexposedModelParams(initialPrompt?.modelParams),
+  });
+  const chosenModelId = form.watch("registryModelId");
+  const keptModelParams =
+    chosenModelId === preservedModelParams.current.registryModelId
+      ? preservedModelParams.current.params
+      : {};
+  const keptModelParamLabels = [
+    ...(keptModelParams.maxReasoningTokens !== undefined
+      ? ["a reasoning budget"]
+      : []),
+    ...(keptModelParams.providerOptions !== undefined
+      ? ["provider options"]
+      : []),
+  ];
+
   const currentName = form.watch("name");
   const currentType = form.watch("type");
   const currentExtractedVariables = extractVariables(
@@ -146,6 +173,7 @@ export const NewPromptForm: React.FC<NewPromptFormProps> = (props) => {
     if (!projectId) throw Error("Project ID is not defined.");
 
     const { type, textPrompt, chatPrompt } = values;
+    const modelValues = modelSubmitValues(values, keptModelParams);
 
     // TS does not narrow down type of 'prompt' property given the type of 'type' property in ternary operator
     let newPrompt: CreatePromptTRPCType;
@@ -156,7 +184,7 @@ export const NewPromptForm: React.FC<NewPromptFormProps> = (props) => {
         type,
         prompt: chatPrompt,
         config: JSON.parse(values.config),
-        ...modelSubmitValues(values),
+        ...modelValues,
         labels: values.isActive ? [PRODUCTION_LABEL] : [],
       };
     } else {
@@ -166,7 +194,7 @@ export const NewPromptForm: React.FC<NewPromptFormProps> = (props) => {
         type,
         prompt: textPrompt,
         config: JSON.parse(values.config),
-        ...modelSubmitValues(values),
+        ...modelValues,
         labels: values.isActive ? [PRODUCTION_LABEL] : [],
       };
     }
@@ -199,6 +227,10 @@ export const NewPromptForm: React.FC<NewPromptFormProps> = (props) => {
         form.setValue("modelTemperature", model.modelTemperature);
         form.setValue("modelTopP", model.modelTopP);
         form.setValue("modelMaxTokens", model.modelMaxTokens);
+        preservedModelParams.current = {
+          registryModelId: model.registryModelId,
+          params: unexposedPlaygroundParams(playgroundCache.modelParams),
+        };
       }
     } else if (initialPrompt?.type === PromptType.Chat) {
       setInitialMessages(initialPrompt.prompt);
@@ -408,6 +440,12 @@ export const NewPromptForm: React.FC<NewPromptFormProps> = (props) => {
         )}
 
         {projectId && <PromptModelFields projectId={projectId} />}
+        {keptModelParamLabels.length > 0 && (
+          <p className="text-muted-foreground text-xs">
+            This version also sets {keptModelParamLabels.join(" and ")}, which
+            are kept as they are. Choose another model to drop them.
+          </p>
+        )}
 
         {/* Prompt Config field */}
         <FormField
