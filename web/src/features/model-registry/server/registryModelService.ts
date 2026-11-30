@@ -120,18 +120,24 @@ export async function removeRegistryModel(params: {
   });
   if (!existing) throw new LangfuseNotFoundError("Registry model not found");
 
-  // The foreign key would null the reference out, silently leaving those
-  // prompt versions without a model.
-  const referencingPrompts = await prisma.prompt.count({
-    where: { projectId, registryModelId: id },
-  });
-  if (referencingPrompts > 0) {
-    throw new LangfuseConflictError(
-      `This model is used by ${referencingPrompts} prompt version${referencingPrompts === 1 ? "" : "s"}. Remove it from those prompts before deleting it.`,
-    );
+  // The database refuses to delete a model that a prompt version references, including one saved
+  // while this runs, so the check cannot be raced. The count only words the message.
+  try {
+    await prisma.registryModel.delete({ where: { id } });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2003"
+    ) {
+      const referencingPrompts = await prisma.prompt.count({
+        where: { projectId, registryModelId: id },
+      });
+      throw new LangfuseConflictError(
+        `This model is used by ${referencingPrompts} prompt version${referencingPrompts === 1 ? "" : "s"}. A prompt version cannot be edited, so mark the model as deprecated instead: it stays on those versions and is no longer offered for new ones.`,
+      );
+    }
+    throw error;
   }
-
-  await prisma.registryModel.delete({ where: { id } });
   await new PromptService(prisma, redis).invalidateCache({ projectId });
 
   return existing;
