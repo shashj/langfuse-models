@@ -198,6 +198,8 @@ export default function ModelRegistryPage() {
                     getRegistryModelGenerationsHref({
                       projectId,
                       pricingModelId: model.pricingModel.id,
+                      otherModelNames:
+                        usage.data?.[model.id]?.otherModelNames ?? [],
                       isV4,
                       dateRange,
                     }),

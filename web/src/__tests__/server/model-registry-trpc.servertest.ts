@@ -578,6 +578,7 @@ describe("model registry tRPC router", () => {
     expect(before[linked.id]).toEqual({
       lastUsed: null,
       generationsInWindow: 0,
+      otherModelNames: [],
     });
   });
 
@@ -1023,6 +1024,9 @@ describe("model registry tRPC router", () => {
       });
       expect(usage[base.id].generationsInWindow).toBe(2);
       expect(usage[dated.id].generationsInWindow).toBe(1);
+      // Each entry says which names the other owns, so its link can leave them out.
+      expect(usage[base.id].otherModelNames).toEqual([dated.modelId]);
+      expect(usage[dated.id].otherModelNames).toEqual([base.modelId]);
 
       const found = await caller.modelRegistry.lookup({
         projectId,
