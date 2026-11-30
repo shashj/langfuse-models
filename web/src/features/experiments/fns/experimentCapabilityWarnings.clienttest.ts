@@ -109,6 +109,26 @@ describe("experimentCapabilityWarnings", () => {
     expect(over.message).toContain("1,001 tokens");
   });
 
+  it("counts the prompt together with the longest item", () => {
+    const small = { ...capable, contextWindow: 1000 };
+    const datasetStats = {
+      maxInputChars: 3000,
+      itemsWithMedia: 0,
+      scannedItems: 10,
+      sampled: false,
+    };
+    // The item alone is about 750 tokens and fits.
+    expect(warn({ model: small, datasetStats })).toEqual([]);
+
+    // With a 1,500-character prompt around it the call is about 1,125 tokens.
+    const [over] = warn({ model: small, datasetStats, promptChars: 1500 });
+    expect(over.code).toBe("contextWindow");
+    expect(over.message).toContain(
+      "The longest item in the dataset plus the prompt",
+    );
+    expect(over.message).toContain("1,125 tokens");
+  });
+
   it("gives no length warning when the model declares no context window", () => {
     expect(
       warn({

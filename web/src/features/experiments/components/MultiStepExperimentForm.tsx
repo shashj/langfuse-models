@@ -307,6 +307,7 @@ export const MultiStepExperimentForm = ({
     selectedPromptModelConfig,
     selectedPromptRegistryModelId,
     selectedPromptToolConfig,
+    selectedPromptChars,
   } = useExperimentPromptData({
     projectId,
     form,
@@ -428,6 +429,7 @@ export const MultiStepExperimentForm = ({
           datasetStats: datasetStats.isError ? null : datasetStats.data,
           promptHasTools: selectedPromptToolConfig.status === "valid",
           structuredOutputEnabled,
+          promptChars: selectedPromptChars,
         })
       : []),
   ];
