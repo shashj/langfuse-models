@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useCallback, useState } from "react";
+import { useEffect, useMemo, useCallback, useRef, useState } from "react";
 
 import useProjectIdFromURL from "@/src/hooks/useProjectIdFromURL";
 import { api } from "@/src/utils/api";
@@ -242,6 +242,9 @@ export const useModelParams = (
     persistedModelName,
   ]);
 
+  // The selection whose model was last applied together with the connection's adapter.
+  const appliedSelectionKey = useRef<string | undefined>(undefined);
+
   useEffect(() => {
     if (
       !promptConfigSelectionKey ||
@@ -251,19 +254,25 @@ export const useModelParams = (
       return;
     }
 
-    // A prompt that sets params brings the connection's adapter and the full
-    // adapter defaults with it. The adapter effect below resets the params
-    // whenever the adapter changes, so the adapter has to match from the start.
+    // A model that is picked brings the connection's adapter and the full adapter defaults with
+    // it, and its own params on top, enabled. A model that sets none starts from the defaults as
+    // well, so that the params of the model picked before do not carry over to it. The adapter
+    // effect below resets the params whenever the adapter changes, so the adapter has to match
+    // from the start. Params the user changes afterwards stay: the same selection is not applied
+    // again.
     const hasParams =
       promptConfigParams && Object.keys(promptConfigParams).length > 0;
-    if (hasParams && promptConfigAdapter) {
+    const isNewSelection =
+      appliedSelectionKey.current !== promptConfigSelectionKey;
+    if (promptConfigAdapter && (hasParams || isNewSelection)) {
+      appliedSelectionKey.current = promptConfigSelectionKey;
       setModelParams((prev) => ({
         ...prev,
         ...buildPlaygroundModelParams(
           {
             provider: resolvedPromptConfigProvider,
             model: promptConfigModel,
-            params: promptConfigParams,
+            params: promptConfigParams ?? {},
           },
           promptConfigAdapter,
         ),
