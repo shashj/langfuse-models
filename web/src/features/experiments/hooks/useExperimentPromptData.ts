@@ -101,6 +101,15 @@ export function useExperimentPromptData({
     return parsePromptToolConfig(prompt?.config);
   }, [promptId, promptMeta.data]);
 
+  // The template as the model receives it, before an item's values are put in.
+  const selectedPromptChars = useMemo(() => {
+    const prompt = promptMeta.data?.find((p) => p.id === promptId);
+    if (!prompt) return 0;
+    return prompt.type === PromptType.Text
+      ? (prompt.prompt?.toString() ?? "").length
+      : JSON.stringify(prompt.prompt ?? "").length;
+  }, [promptId, promptMeta.data]);
+
   const selectedPromptRegistryModelId =
     promptMeta.data?.find((p) => p.id === promptId)?.registryModelId ?? null;
 
@@ -111,6 +120,7 @@ export function useExperimentPromptData({
     selectedPromptModelConfig,
     selectedPromptRegistryModelId,
     selectedPromptToolConfig,
+    selectedPromptChars,
   };
 }
 

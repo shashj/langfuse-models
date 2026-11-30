@@ -43,9 +43,20 @@ export function experimentCapabilityWarnings(params: {
   } | null;
   promptHasTools: boolean;
   structuredOutputEnabled: boolean;
+  /**
+   * Length of the prompt template in characters. A call carries the template with an item's values
+   * in it, so the longest item plus the template is the longest call. Left out, only the item
+   * counts.
+   */
+  promptChars?: number;
 }): CapabilityWarning[] {
-  const { model, datasetStats, promptHasTools, structuredOutputEnabled } =
-    params;
+  const {
+    model,
+    datasetStats,
+    promptHasTools,
+    structuredOutputEnabled,
+    promptChars = 0,
+  } = params;
   const warnings: CapabilityWarning[] = [];
   if (datasetStats === null) {
     warnings.push({
@@ -88,12 +99,12 @@ export function experimentCapabilityWarnings(params: {
   }
   if (datasetStats && model.contextWindow) {
     const estimatedTokens = Math.ceil(
-      datasetStats.maxInputChars / CHARS_PER_TOKEN,
+      (datasetStats.maxInputChars + promptChars) / CHARS_PER_TOKEN,
     );
     if (estimatedTokens > model.contextWindow) {
       warnings.push({
         code: "contextWindow",
-        message: `The longest item in ${scope} is about ${estimatedTokens.toLocaleString("en-US")} tokens, more than the ${model.contextWindow.toLocaleString("en-US")}-token context window of ${model.displayName}.`,
+        message: `The longest item in ${scope}${promptChars > 0 ? " plus the prompt" : ""} is about ${estimatedTokens.toLocaleString("en-US")} tokens, more than the ${model.contextWindow.toLocaleString("en-US")}-token context window of ${model.displayName}.`,
       });
     }
   }
