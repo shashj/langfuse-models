@@ -188,6 +188,10 @@ export default function ModelRegistryPage() {
                       projectId,
                       provider: model.provider,
                       modelId: model.modelId,
+                      registryModelId: model.id,
+                      matchByRegistryId:
+                        experimentUsage.data?.[model.id]?.underOtherName ??
+                        false,
                       dateRange,
                     }),
                   )

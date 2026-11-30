@@ -15,6 +15,8 @@ describe("getRegistryModelExperimentsHref", () => {
       projectId: "project-1",
       provider: "openai",
       modelId: "gpt-4o",
+      registryModelId: "entry-1",
+      matchByRegistryId: false,
       dateRange: "30d",
     });
     expect(href.startsWith("/project/project-1/experiments?filter=")).toBe(
@@ -47,6 +49,8 @@ describe("getRegistryModelExperimentsHref", () => {
       projectId: "p",
       provider: "bedrock",
       modelId,
+      registryModelId: "entry-1",
+      matchByRegistryId: false,
       dateRange: "30d",
     });
     expect(filtersIn(href)[1]).toMatchObject({ key: "model", value: modelId });
@@ -58,10 +62,36 @@ describe("getRegistryModelExperimentsHref", () => {
       projectId: "p",
       provider: "openai",
       modelId: "gpt-4o",
+      registryModelId: "entry-1",
+      matchByRegistryId: false,
       dateRange,
     });
     expect(
       new URL(href, "http://localhost").searchParams.get("dateRange"),
     ).toBe(dateRange);
+  });
+
+  it("filters on the registry id instead when runs were recorded under another provider or model", () => {
+    const href = getRegistryModelExperimentsHref({
+      projectId: "project-1",
+      provider: "openai",
+      modelId: "gpt-4o-renamed",
+      registryModelId: "entry-1",
+      matchByRegistryId: true,
+      dateRange: "30d",
+    });
+
+    // The entry was renamed, so its provider and model no longer find the older runs, but the
+    // id that every run started from it stored still does.
+    expect(filtersIn(href)).toMatchObject([
+      {
+        column: "metadata",
+        type: "stringObject",
+        key: "registry_model_id",
+        operator: "=",
+        value: "entry-1",
+      },
+    ]);
+    expect(filtersIn(href)).toHaveLength(1);
   });
 });

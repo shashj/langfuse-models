@@ -64,7 +64,7 @@ function attributeExperiments(
   const usage: Record<string, RegistryExperimentUsage> = Object.fromEntries(
     entries.map(({ id }) => [
       id,
-      { experiments: 0, datasets: 0, lastRun: null },
+      { experiments: 0, datasets: 0, lastRun: null, underOtherName: false },
     ]),
   );
 
@@ -82,6 +82,13 @@ function attributeExperiments(
     if (!entry) continue;
 
     const entryUsage = usage[entry.id];
+    // Matched by the id it stored, while the entry has since been renamed.
+    if (
+      group.registryModelId === entry.id &&
+      (group.provider !== entry.provider || group.model !== entry.modelId)
+    ) {
+      entryUsage.underOtherName = true;
+    }
     entryUsage.experiments += group.experiments;
     if (!entryUsage.lastRun || group.lastRun > entryUsage.lastRun) {
       entryUsage.lastRun = group.lastRun;

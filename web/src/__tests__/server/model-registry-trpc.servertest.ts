@@ -779,7 +779,12 @@ describe("model registry tRPC router", () => {
         experiments: 0,
         datasets: 0,
         lastRun: null,
+        underOtherName: false,
       });
+      // One of the runs counted for "By id" ran on a model id the entry no longer has, so a
+      // filter on the entry's current provider and model would miss it. The others did not.
+      expect(usage[byId.id].underOtherName).toBe(true);
+      expect(usage[byPair.id].underOtherName).toBe(false);
     });
 
     it("counts every experiment, however many there are", async () => {

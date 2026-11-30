@@ -13,4 +13,10 @@ export type RegistryExperimentUsage = {
   experiments: number;
   datasets: number;
   lastRun: Date | null;
+  /**
+   * True when a run counted for this entry was recorded under a provider or model other than the
+   * entry's current ones, because the entry was edited afterwards. Only the registry id the run
+   * stored still finds such a run, so the link to the experiments filters on the id then.
+   */
+  underOtherName: boolean;
 };
