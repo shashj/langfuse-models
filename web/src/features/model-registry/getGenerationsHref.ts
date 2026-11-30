@@ -8,7 +8,8 @@ import { encodeFiltersGeneric } from "@langfuse/shared";
  * whose model id is its model name, so the model names of the other entries are left out
  * (`otherModelNames`) and each entry opens the generations that its count holds. `dateRange` is
  * the Models page time range in its URL form, so the table opens on the range the counts were
- * read from.
+ * read from. The counts cover every environment, while the tables hide the internal ones by
+ * default, such as the one UI experiments run in, so the link asks for all of them.
  */
 export function getRegistryModelGenerationsHref(params: {
   projectId: string;
@@ -38,5 +39,5 @@ export function getRegistryModelGenerationsHref(params: {
       : []),
   ]);
   const table = params.isV4 ? "traces" : "observations";
-  return `/project/${encodeURIComponent(params.projectId)}/${table}?filter=${encodeURIComponent(filter)}&dateRange=${encodeURIComponent(params.dateRange)}`;
+  return `/project/${encodeURIComponent(params.projectId)}/${table}?filter=${encodeURIComponent(filter)}&dateRange=${encodeURIComponent(params.dateRange)}&showAllEnvironments=true`;
 }

@@ -60,4 +60,20 @@ describe("getRegistryModelGenerationsHref", () => {
       value: names,
     });
   });
+
+  it("opens every environment, because the count covers them all", () => {
+    // The tables hide internal environments, such as the one UI experiments run in, unless asked.
+    for (const isV4 of [true, false]) {
+      const href = getRegistryModelGenerationsHref({
+        ...params,
+        isV4,
+        otherModelNames: [],
+      });
+      expect(
+        new URL(href, "http://localhost").searchParams.get(
+          "showAllEnvironments",
+        ),
+      ).toBe("true");
+    }
+  });
 });
