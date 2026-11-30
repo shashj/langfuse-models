@@ -1,45 +1,52 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useFormContext } from "react-hook-form";
 
+import { AsyncSelectInput } from "@/src/components/design-system/AsyncSelectInput/AsyncSelectInput";
 import { Form } from "@/src/components/design-system/Form/Form";
-import { SelectInput } from "@/src/components/design-system/SelectInput/SelectInput";
+import { useDebounce } from "@/src/hooks/useDebounce";
 import { api } from "@/src/utils/api";
 import { NO_MODEL, type PromptModelFormValues } from "./promptModelFormValues";
+import { promptModelOptions } from "./promptModelOptions";
 
-/** PromptModelFields picks the registry model a prompt version runs on and overrides its default parameters. */
+/**
+ * PromptModelFields picks the registry model a prompt version runs on and overrides its default
+ * parameters. The list is searched on the server, so a large registry stays reachable.
+ */
 export function PromptModelFields({ projectId }: { projectId: string }) {
   const { control, watch } = useFormContext<PromptModelFormValues>();
   const selectedId = watch("registryModelId") ?? NO_MODEL;
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const applyQuery = useDebounce(setQuery, 300);
 
   const registry = api.modelRegistry.getAll.useQuery(
-    { projectId, searchString: "", page: 0, limit: 200, includePricing: false },
+    {
+      projectId,
+      searchString: query,
+      page: 0,
+      limit: 100,
+      includePricing: false,
+    },
     { refetchOnWindowFocus: false },
   );
-  const models = useMemo(() => registry.data?.models ?? [], [registry.data]);
-  const selected = models.find((model) => model.id === selectedId);
+  // The chosen model is read on its own: it may not be on the page that is listed, and its
+  // default parameters are what the fields below show as placeholders.
+  const selected = api.modelRegistry.getById.useQuery(
+    { projectId, id: selectedId },
+    {
+      enabled: selectedId !== NO_MODEL,
+      refetchOnWindowFocus: false,
+      retry: false,
+    },
+  ).data;
 
-  const options = useMemo(() => {
-    const usable = models.filter(
-      (model) => model.status === "active" || model.id === selectedId,
-    );
-    const known = usable.map((model) => ({
-      value: model.id,
-      label: `${model.displayName} (${model.provider})`,
-    }));
-    // The registry may be loading or unreadable. The current selection must
-    // stay a valid option so that saving does not drop it.
-    const unknownSelection =
-      selectedId !== NO_MODEL &&
-      !usable.some((model) => model.id === selectedId)
-        ? [{ value: selectedId, label: "Current model" }]
-        : [];
-
-    return [
-      { value: NO_MODEL, label: "No model" },
-      ...unknownSelection,
-      ...known,
-    ];
-  }, [models, selectedId]);
+  const options = useMemo(
+    () => promptModelOptions(registry.data?.models ?? [], query),
+    [registry.data, query],
+  );
+  // The registry may be loading or unreadable. The current selection must stay a valid value so
+  // that saving does not drop it.
+  const selectedLabel = getSelectedLabel(selectedId, selected);
 
   const defaults = selected?.defaultParams;
 
@@ -52,14 +59,24 @@ export function PromptModelFields({ projectId }: { projectId: string }) {
         description="The model this prompt version is meant to run on. Manage models on the Models page."
       >
         {(field) => (
-          <SelectInput<string>
+          <AsyncSelectInput<string>
             id={field.id}
-            value={field.value ?? NO_MODEL}
-            onValueChange={field.onChange}
+            value={{ value: field.value ?? NO_MODEL, label: selectedLabel }}
+            onValueChange={(option) => field.onChange(option.value)}
             onBlur={field.onBlur}
             options={options}
             placeholder="Select a model"
-            search={{ placeholder: "Search models" }}
+            search={{
+              placeholder: "Search models",
+              value: search,
+              onValueChange: (next) => {
+                setSearch(next);
+                applyQuery(next);
+              },
+            }}
+            loading={
+              registry.isFetching ? { message: "Searching models" } : undefined
+            }
             aria-describedby={field.inputDescribedById}
           />
         )}
@@ -103,4 +120,14 @@ export function PromptModelFields({ projectId }: { projectId: string }) {
       )}
     </div>
   );
+}
+
+function getSelectedLabel(
+  selectedId: string,
+  selected: { displayName: string; provider: string } | undefined,
+) {
+  if (selectedId === NO_MODEL) return "No model";
+  return selected
+    ? `${selected.displayName} (${selected.provider})`
+    : "Current model";
 }

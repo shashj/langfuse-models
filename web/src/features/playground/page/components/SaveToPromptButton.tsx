@@ -48,23 +48,26 @@ export const SaveToPromptButton = ({
         id: prompt.id,
       })) ?? [];
 
-  const registryModels = api.modelRegistry.getAll.useQuery(
+  // The registry model the playground is currently set to, if there is one. It is looked up by
+  // provider and model, so it is found however large the registry is.
+  const registryModels = api.modelRegistry.lookup.useQuery(
     {
       projectId: projectId as string,
-      searchString: "",
-      page: 0,
-      limit: 200,
-      includePricing: false,
+      pairs: [
+        {
+          provider: modelParams.provider.value,
+          modelId: modelParams.model.value,
+        },
+      ],
     },
-    { enabled: Boolean(projectId), refetchOnWindowFocus: false },
+    {
+      enabled: Boolean(
+        projectId && modelParams.provider.value && modelParams.model.value,
+      ),
+      refetchOnWindowFocus: false,
+    },
   );
-  // The registry model the playground is currently set to, if there is one.
-  const registryModelId =
-    registryModels.data?.models.find(
-      (model) =>
-        model.provider === modelParams.provider.value &&
-        model.modelId === modelParams.model.value,
-    )?.id ?? null;
+  const registryModelId = registryModels.data?.[0]?.id ?? null;
 
   const handleNewPrompt = async () => {
     capture("playground:save_to_new_prompt_button_click", { projectId });
