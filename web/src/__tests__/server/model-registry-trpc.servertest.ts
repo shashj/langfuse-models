@@ -317,9 +317,57 @@ describe("model registry tRPC router", () => {
       registryModelId: model.id,
     });
 
+    // A version cannot be edited, so the way out is to deprecate the model, and the message says so.
     await expect(
       caller.modelRegistry.delete({ projectId, id: model.id }),
-    ).rejects.toThrow(/used by 1 prompt version/);
+    ).rejects.toThrow(/used by 1 prompt version.*deprecated/);
+  });
+
+  describe("a model that prompt versions use", () => {
+    const createPromptUsing = (
+      caller: Awaited<ReturnType<typeof createCaller>>["caller"],
+      projectId: string,
+      registryModelId: string,
+    ) =>
+      caller.prompts.create({
+        projectId,
+        name: `uses-model-${randomUUID()}`,
+        type: PromptType.Text,
+        prompt: "Hello",
+        labels: [],
+        config: {},
+        registryModelId,
+      });
+
+    it("cannot be deleted from the database, so a prompt saved at the same moment keeps its model", async () => {
+      const { projectId, caller } = await createCaller();
+      const model = await caller.modelRegistry.upsert(baseModel(projectId));
+      await createPromptUsing(caller, projectId, model.id);
+
+      // The delete that the app issues once its own check has passed.
+      await expect(
+        prisma.registryModel.delete({ where: { id: model.id } }),
+      ).rejects.toThrow(/foreign key/i);
+
+      expect(
+        await prisma.prompt.count({
+          where: { projectId, registryModelId: model.id },
+        }),
+      ).toBe(1);
+    });
+
+    it("does not keep its project from being deleted", async () => {
+      const { projectId, caller } = await createCaller();
+      const model = await caller.modelRegistry.upsert(baseModel(projectId));
+      await createPromptUsing(caller, projectId, model.id);
+
+      await prisma.project.delete({ where: { id: projectId } });
+
+      expect(await prisma.registryModel.count({ where: { projectId } })).toBe(
+        0,
+      );
+      expect(await prisma.prompt.count({ where: { projectId } })).toBe(0);
+    });
   });
 
   it("serves the edited model to prompts that were already cached", async () => {

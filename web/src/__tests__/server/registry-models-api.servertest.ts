@@ -190,5 +190,6 @@ describe("public registry models API", () => {
     });
     expect(res.status).toBe(409);
     expect(res.json.message).toContain("used by 1 prompt version");
+    expect(res.json.message).toContain("deprecated");
   });
 });

@@ -1105,7 +1105,7 @@ model Prompt {
   // Optional model this prompt version is meant to run on, plus per-version
   // overrides of the registry model's default parameters.
   registryModelId String?        @map("registry_model_id")
-  registryModel   RegistryModel? @relation(fields: [registryModelId], references: [id], onDelete: SetNull)
+  registryModel   RegistryModel? @relation(fields: [registryModelId], references: [id], onDelete: NoAction)
   modelParams     Json?          @map("model_params") @db.JsonB
 
   @@unique([projectId, name, version])
