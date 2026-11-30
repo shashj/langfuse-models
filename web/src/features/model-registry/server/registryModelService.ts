@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { z } from "zod";
 
 import { LangfuseConflictError, LangfuseNotFoundError } from "@langfuse/shared";
@@ -60,23 +61,32 @@ export async function saveRegistryModel(params: {
   };
 
   try {
-    if (id) {
-      const existing = await prisma.registryModel.findFirst({
-        where: { id, projectId },
-        select: { id: true },
-      });
-      if (!existing) {
-        throw new LangfuseNotFoundError("Registry model not found");
-      }
+    const existing = id
+      ? await prisma.registryModel.findFirst({
+          where: { id, projectId },
+          select: { provider: true, modelId: true, defaultParams: true },
+        })
+      : null;
+    if (id && !existing) {
+      throw new LangfuseNotFoundError("Registry model not found");
     }
 
     const model = id
       ? await prisma.registryModel.update({ where: { id }, data })
       : await prisma.registryModel.create({ data: { ...data, projectId } });
 
-    // Cached prompts carry their model's provider, id and default params.
-    // A new model has no prompts yet, so only an edit can make them stale.
-    if (id) {
+    // Cached prompts carry their model's provider, id and default params and nothing else, so
+    // only an edit of one of those makes them stale. A new model has no prompts yet. The cache
+    // epoch covers the whole project, so an unrelated edit would otherwise drop every prompt.
+    if (
+      existing &&
+      (existing.provider !== data.provider ||
+        existing.modelId !== data.modelId ||
+        !isDeepStrictEqual(
+          asStoredJson(existing.defaultParams),
+          asStoredJson(fields.defaultParams),
+        ))
+    ) {
       await new PromptService(prisma, redis).invalidateCache({ projectId });
     }
 
@@ -125,4 +135,13 @@ export async function removeRegistryModel(params: {
   await new PromptService(prisma, redis).invalidateCache({ projectId });
 
   return existing;
+}
+
+/**
+ * A value as the database stores it, so that two values compare equal when they store the same.
+ * The edit dialog sends every param it has a field for, the unset ones as `undefined`, which a
+ * stored value does not have.
+ */
+function asStoredJson(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value ?? null));
 }
