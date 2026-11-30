@@ -83,8 +83,8 @@ export async function saveRegistryModel(params: {
       (existing.provider !== data.provider ||
         existing.modelId !== data.modelId ||
         !isDeepStrictEqual(
-          existing.defaultParams ?? null,
-          fields.defaultParams ?? null,
+          asStoredJson(existing.defaultParams),
+          asStoredJson(fields.defaultParams),
         ))
     ) {
       await new PromptService(prisma, redis).invalidateCache({ projectId });
@@ -135,4 +135,13 @@ export async function removeRegistryModel(params: {
   await new PromptService(prisma, redis).invalidateCache({ projectId });
 
   return existing;
+}
+
+/**
+ * A value as the database stores it, so that two values compare equal when they store the same.
+ * The edit dialog sends every param it has a field for, the unset ones as `undefined`, which a
+ * stored value does not have.
+ */
+function asStoredJson(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value ?? null));
 }

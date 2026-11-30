@@ -398,6 +398,23 @@ describe("model registry tRPC router", () => {
       expect(await epoch()).toBe("marker");
     });
 
+    it("leaves the cache alone when the edit sends the way the dialog does, with every unset param present and undefined", async () => {
+      const { epoch, edit } = await setUp();
+
+      await edit({
+        description: "Now described",
+        defaultParams: {
+          temperature: 0.2,
+          top_p: 0.9,
+          max_tokens: undefined,
+          maxReasoningTokens: undefined,
+          providerOptions: undefined,
+        },
+      });
+
+      expect(await epoch()).toBe("marker");
+    });
+
     it.each([
       ["model id", { modelId: "renamed" }],
       ["provider", { provider: "other-connection" }],
