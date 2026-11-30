@@ -31,6 +31,13 @@ type RegistryModelCapabilities = z.infer<
   typeof RegistryModelCapabilitiesSchema
 >;
 
+// Provider options are sent to the provider on every call and stored with every prompt that
+// carries them, so a pasted document would be paid for each time. The limit is on the serialized
+// object and applies to what is written; stored values are never re-checked, because a failed
+// parse is read as "no params".
+export const MAX_PROVIDER_OPTIONS_CHARS = 10_000;
+export const PROVIDER_OPTIONS_TOO_LARGE = `Provider options are limited to ${MAX_PROVIDER_OPTIONS_CHARS.toLocaleString("en-US")} characters`;
+
 export const UpsertRegistryModelSchema = z.object({
   projectId: z.string(),
   // Present when editing; absent when creating.
@@ -43,7 +50,12 @@ export const UpsertRegistryModelSchema = z.object({
   contextWindow: z.number().int().positive().nullish(),
   maxOutputTokens: z.number().int().positive().nullish(),
   capabilities: RegistryModelCapabilitiesSchema.default({}),
-  defaultParams: ZodModelConfig.nullish(),
+  defaultParams: ZodModelConfig.refine(
+    (params) =>
+      JSON.stringify(params.providerOptions ?? {}).length <=
+      MAX_PROVIDER_OPTIONS_CHARS,
+    { message: PROVIDER_OPTIONS_TOO_LARGE },
+  ).nullish(),
   pricingModelId: z.string().nullish(),
 });
 
