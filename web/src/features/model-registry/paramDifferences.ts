@@ -1,0 +1,34 @@
+import isEqual from "lodash/isEqual";
+
+import type { ModelConfig } from "@langfuse/shared";
+
+const PARAMS: Array<{ key: keyof ModelConfig; label: string }> = [
+  { key: "temperature", label: "Temperature" },
+  { key: "top_p", label: "Top P" },
+  { key: "max_tokens", label: "Max tokens" },
+  { key: "maxReasoningTokens", label: "Max reasoning tokens" },
+  { key: "providerOptions", label: "Provider options" },
+];
+
+const show = (value: unknown) => {
+  if (value === undefined) return "not set";
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+};
+
+/**
+ * The parameters that a copy and a registry entry's defaults set differently, with both values.
+ * A copy differing is not necessarily stale (its parameters may have been tuned on purpose), so
+ * this only reports the difference.
+ */
+export function paramDifferences(
+  own: ModelConfig | null | undefined,
+  registry: ModelConfig | null | undefined,
+): Array<{ label: string; own: string; registry: string }> {
+  return PARAMS.filter(({ key }) => !isEqual(own?.[key], registry?.[key])).map(
+    ({ key, label }) => ({
+      label,
+      own: show(own?.[key]),
+      registry: show(registry?.[key]),
+    }),
+  );
+}

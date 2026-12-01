@@ -18,6 +18,8 @@ import type { EvaluatorSetupStore } from "@/src/features/evals/v2/store/evaluato
 import { useEvalOnboardingAnalytics } from "@/src/features/evals/v2/contexts/EvalOnboardingAnalyticsProvider";
 import { registryEntryToJudgeSelection } from "@/src/features/evals/v2/fns/evaluators/registryEntryToJudgeSelection";
 import { EvaluatorRegistryModelField } from "@/src/features/model-registry/components/EvaluatorRegistryModelField";
+import { RegistryParamDifferences } from "@/src/features/model-registry/components/RegistryParamDifferences";
+import { useRegistryParamDifferences } from "@/src/features/model-registry/hooks/useRegistryParamDifferences";
 import type { RegistryModelRow } from "@/src/features/model-registry/validation";
 
 export function ModelSelector({
@@ -62,6 +64,15 @@ export function ModelSelector({
       actions: state.actions,
     })),
   );
+  // How the copied parameters differ from the registry entry for the selected model. Only a
+  // custom model is a copy; the project default model is read when the evaluator runs.
+  const paramDifferences = useRegistryParamDifferences({
+    projectId,
+    provider:
+      state.mode === "custom" ? (state.selectedModel?.provider ?? "") : "",
+    model: state.mode === "custom" ? (state.selectedModel?.model ?? "") : "",
+    modelParams: state.modelParams,
+  });
   const selectedAdapter = state.selectedModel
     ? providerAdapters[state.selectedModel.provider]
     : undefined;
@@ -144,6 +155,19 @@ export function ModelSelector({
         }}
         description="Picks the model and its default parameters. The evaluator keeps a copy, so later edits to the registry entry do not change it."
       />
+      {paramDifferences && state.selectedModel ? (
+        <RegistryParamDifferences
+          displayName={paramDifferences.displayName}
+          differences={paramDifferences.differences}
+          onUseRegistryDefaults={() =>
+            state.selectedModel &&
+            state.actions.configureModel(
+              state.selectedModel,
+              paramDifferences.defaults,
+            )
+          }
+        />
+      ) : null}
       {selectedConfig ? (
         <JudgeModelConfigurationDialog
           open={configurationOpen}
