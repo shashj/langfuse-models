@@ -16,6 +16,9 @@ import {
 } from "@/src/features/evals/v2/judgeModel";
 import type { EvaluatorSetupStore } from "@/src/features/evals/v2/store/evaluatorSetupStore/evaluatorSetupStore";
 import { useEvalOnboardingAnalytics } from "@/src/features/evals/v2/contexts/EvalOnboardingAnalyticsProvider";
+import { registryEntryToJudgeSelection } from "@/src/features/evals/v2/fns/evaluators/registryEntryToJudgeSelection";
+import { EvaluatorRegistryModelField } from "@/src/features/model-registry/components/EvaluatorRegistryModelField";
+import type { RegistryModelRow } from "@/src/features/model-registry/validation";
 
 export function ModelSelector({
   projectId,
@@ -39,6 +42,8 @@ export function ModelSelector({
   onSetProjectDefault: (model: ProjectDefaultModelConfig) => void;
 }) {
   const [configurationOpen, setConfigurationOpen] = useState(false);
+  const [pickedRegistryModel, setPickedRegistryModel] =
+    useState<RegistryModelRow | null>(null);
   const onboardingAnalytics = useEvalOnboardingAnalytics();
   const trackModelChange = (modelMode: "default" | "custom") => {
     onboardingAnalytics?.track("eval:onboarding_model_changed", { modelMode });
@@ -78,7 +83,7 @@ export function ModelSelector({
       : "available";
 
   return (
-    <>
+    <div className="flex flex-col gap-3">
       <JudgeModelPicker
         open={state.open}
         onOpenChange={(open) => {
@@ -124,6 +129,21 @@ export function ModelSelector({
           />
         </PopoverTrigger>
       </JudgeModelPicker>
+      <EvaluatorRegistryModelField
+        projectId={projectId}
+        provider={state.selectedModel?.provider ?? ""}
+        model={state.selectedModel?.model ?? ""}
+        picked={pickedRegistryModel}
+        onPick={(entry) => {
+          setPickedRegistryModel(entry);
+          // "Other model" leaves the selection as it is.
+          if (!entry) return;
+          const selection = registryEntryToJudgeSelection(entry);
+          state.actions.configureModel(selection.model, selection.modelParams);
+          trackModelChange("custom");
+        }}
+        description="Picks the model and its default parameters. The evaluator keeps a copy, so later edits to the registry entry do not change it."
+      />
       {selectedConfig ? (
         <JudgeModelConfigurationDialog
           open={configurationOpen}
@@ -135,6 +155,6 @@ export function ModelSelector({
           }}
         />
       ) : null}
-    </>
+    </div>
   );
 }
