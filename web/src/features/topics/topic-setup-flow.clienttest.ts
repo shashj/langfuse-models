@@ -5,6 +5,7 @@ import {
   defaultTopicMapName,
   followsTopicRecommendations,
   initialTopicSetupDraft,
+  registryEmbeddingDimensions,
   isRecommendedTopicModel,
   pickRecommendedTopicModel,
   setupWaitMinutes,
@@ -268,4 +269,19 @@ it("names the map after the trace names its filter selects", () => {
 it("names the connection when the project has one provider", () => {
   expect(topicConnectionCaption(connections)).toBe("Amazon Bedrock");
   expect(topicConnectionCaption([])).toBe("No AI connection");
+});
+
+it("takes an embedding model's dimensions from its registry entry, within what Topics allows", () => {
+  expect(registryEmbeddingDimensions({ embedding: { dimensions: 1536 } })).toBe(
+    1536,
+  );
+  // A model's full vector can be longer than Topics stores; the model can be asked for fewer.
+  expect(registryEmbeddingDimensions({ embedding: { dimensions: 3072 } })).toBe(
+    2048,
+  );
+  expect(registryEmbeddingDimensions({ embedding: { dimensions: 32 } })).toBe(
+    64,
+  );
+  expect(registryEmbeddingDimensions({})).toBeUndefined();
+  expect(registryEmbeddingDimensions(null)).toBeUndefined();
 });

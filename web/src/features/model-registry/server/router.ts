@@ -4,10 +4,12 @@ import { type Session } from "next-auth";
 
 import { LangfuseNotFoundError, type Prisma } from "@langfuse/shared";
 import { escapeSqlLikePattern } from "@langfuse/shared/src/server";
+import { connectionModelsWithKinds } from "@/src/features/model-registry/missingConnectionModels";
 import {
   inferModelKinds,
   ModelKindSchema,
   parseModelKinds,
+  RegistryModelDetailsSchema,
 } from "@/src/features/model-registry/modelKinds";
 import { auditLog } from "@/src/features/audit-logs/auditLog";
 import { LlmConnectionService } from "@/src/features/llm-api-key/server/llmConnectionService";
@@ -64,8 +66,8 @@ type ProjectOwner = {
 
 /**
  * Which `provider` + `modelId` pairs an effective LLM connection can run, and which providers have
- * one. Decision-only connections and the decision models a text adapter serves are included: the
- * registry holds them under their own kind.
+ * one. Decision-only connections, the decision models a text adapter serves and the default
+ * embedding models are included: the registry holds them under their own kind.
  */
 async function getRunnableModelKeys(owner: ProjectOwner) {
   const { data } =
@@ -77,12 +79,9 @@ async function getRunnableModelKeys(owner: ProjectOwner) {
   const providers = new Set<string>();
   for (const connection of data) {
     providers.add(connection.provider);
-    for (const model of [
-      ...connection.availableModels,
-      ...(connection.decisionModels ?? []),
-    ]) {
-      keys.add(`${connection.provider}::${model}`);
-    }
+  }
+  for (const { provider, modelId } of connectionModelsWithKinds(data)) {
+    keys.add(`${provider}::${modelId}`);
   }
   return { keys, providers, connections: data };
 }
@@ -197,12 +196,22 @@ export const modelRegistryRouter = createTRPCRouter({
           status: "active",
           kinds: { has: input.kind },
         },
-        select: { provider: true, modelId: true, displayName: true },
+        select: {
+          provider: true,
+          modelId: true,
+          displayName: true,
+          details: true,
+        },
         orderBy: [{ provider: "asc" }, { displayName: "asc" }],
       });
-      return rows.filter((row) =>
-        runnable.keys.has(runnableKey(row.provider, row.modelId)),
-      );
+      return rows
+        .filter((row) =>
+          runnable.keys.has(runnableKey(row.provider, row.modelId)),
+        )
+        .map(({ details, ...row }) => ({
+          ...row,
+          details: RegistryModelDetailsSchema.safeParse(details).data ?? null,
+        }));
     }),
 
   getById: protectedProjectProcedure

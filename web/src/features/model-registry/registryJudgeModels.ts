@@ -1,31 +1,48 @@
+import type { RegistryModelDetails } from "@/src/features/model-registry/modelKinds";
+
 export type RegistryJudgeModel = {
   provider: string;
   modelId: string;
   displayName: string;
+  /** What the entry says of its kind, such as the dimensions of an embedding model. */
+  details?: RegistryModelDetails | null;
 };
 
 /** The key a model's display name is stored under in `modelLabels`. */
 export const judgeModelLabelKey = (provider: string, modelId: string) =>
   JSON.stringify([provider, modelId]);
 
+/** The details an entry sets, by provider and model, or null when it sets none. */
+export function judgeModelDetails(
+  modelDetails: Record<string, RegistryModelDetails>,
+  provider: string,
+  modelId: string,
+): RegistryModelDetails | null {
+  return modelDetails[judgeModelLabelKey(provider, modelId)] ?? null;
+}
+
 /**
  * Registry entries as the groups a judge model picker lists (provider with its model ids, in the
- * order given), and the display names of the entries whose name differs from the model id.
+ * order given), the display names of the entries whose name differs from the model id, and the
+ * details of the entries that set any.
  */
 export function groupRegistryJudgeModels(models: RegistryJudgeModel[]) {
   const groups = new Map<string, string[]>();
   const modelLabels: Record<string, string> = {};
-  for (const { provider, modelId, displayName } of models) {
+  const modelDetails: Record<string, RegistryModelDetails> = {};
+  for (const { provider, modelId, displayName, details } of models) {
     const ids = groups.get(provider) ?? [];
     if (!ids.includes(modelId)) ids.push(modelId);
     groups.set(provider, ids);
     if (displayName && displayName !== modelId) {
       modelLabels[judgeModelLabelKey(provider, modelId)] = displayName;
     }
+    if (details) modelDetails[judgeModelLabelKey(provider, modelId)] = details;
   }
   return {
     providerGroups: Array.from(groups.entries()),
     modelLabels,
+    modelDetails,
   };
 }
 

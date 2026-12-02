@@ -48,6 +48,8 @@ type ConfigureTopicsDraft = {
 type ConfigureTopicsDialogProps = {
   providerGroups: Array<[string, string[]]>;
   embeddingProviderGroups?: Array<[string, string[]]>;
+  /** The dimensions a picked embedding model starts from, when its registry entry sets them. */
+  embeddingDimensionsFor?: (model: JudgeModel) => number | undefined;
   draft: ConfigureTopicsDraft;
   closeDialog: () => void;
   onConfigureProviders: () => void;
@@ -104,6 +106,7 @@ export function ConfigureTopicsDialog(props: ConfigureTopicsDialogProps) {
     onSlotCommit,
     providerGroups,
     embeddingProviderGroups = providerGroups,
+    embeddingDimensionsFor,
     saveError = null,
     saving = false,
     slotChecks,
@@ -255,7 +258,13 @@ export function ConfigureTopicsDialog(props: ConfigureTopicsDialogProps) {
               onConfigureProviders={onConfigureProviders}
               onSelect={(model) => {
                 setEmbedding(model);
-                commitSlot("embedding", model);
+                const registryDimensions = embeddingDimensionsFor?.(model);
+                const nextDimensions =
+                  registryDimensions === undefined
+                    ? dimensions
+                    : String(registryDimensions);
+                setDimensions(nextDimensions);
+                commitSlot("embedding", model, nextDimensions);
               }}
             >
               {lockedEmbedding && leavesLockedEmbedding ? (
