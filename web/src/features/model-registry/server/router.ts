@@ -408,6 +408,7 @@ export const modelRegistryRouter = createTRPCRouter({
         displayName: true,
         modelId: true,
         status: true,
+        defaultParams: true,
         pricingModel: { select: { id: true, modelName: true } },
       } satisfies Prisma.RegistryModelSelect;
       const requested =
@@ -456,6 +457,7 @@ export const modelRegistryRouter = createTRPCRouter({
           displayName: entry.displayName,
           modelId: entry.modelId,
           status: entry.status,
+          defaultParams: entry.defaultParams,
           pricingModelId: pricing.get(entry.id)?.id ?? null,
         }));
     }),

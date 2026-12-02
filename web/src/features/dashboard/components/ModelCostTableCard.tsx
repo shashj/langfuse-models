@@ -11,6 +11,9 @@ import { mapLegacyUiTableFilterToView } from "@/src/features/dashboard/lib/dashb
 import { useScheduledDashboardExecuteQuery } from "@/src/features/dashboard/hooks/DashboardQuerySchedulerProvider";
 import { cn } from "@/src/utils/tailwind";
 import DocPopup from "@/src/components/layouts/doc-popup";
+import { useRegistryModelMatches } from "@/src/features/model-registry/hooks/useRegistryModelMatches";
+import { registryModelsHref } from "@/src/features/model-registry/registryHref";
+import { registryMatchSummary } from "@/src/features/model-registry/registryMatchSummary";
 
 export const ModelCostTableCard = ({
   actions,
@@ -79,32 +82,51 @@ export const ModelCostTableCard = ({
     0,
   );
 
+  // The registry's view of each model in the table. A row only has the model name, so models
+  // are matched on their id, and one that several connections share says so.
+  const registryMatches = useRegistryModelMatches(
+    projectId,
+    (metrics.data ?? []).flatMap((item) =>
+      item.providedModelName === null ? [] : [String(item.providedModelName)],
+    ),
+  );
+
   const metricsData = metrics.data
     ? metrics.data
         .filter((item) => item.providedModelName !== null)
-        .map((item) => ({
-          id: String(item.providedModelName),
-          cells: [
-            {
-              columnId: "model",
-              value: String(item.providedModelName),
-              title: String(item.providedModelName),
-              truncateAt: 30,
-            },
-            {
-              columnId: "tokens",
-              value: item.sum_totalTokens
-                ? compactNumberFormatter(item.sum_totalTokens as number)
-                : "0",
-            },
-            {
-              columnId: "cost",
-              value: item.sum_totalCost
-                ? costFormatter(item.sum_totalCost as number)
-                : "$0",
-            },
-          ],
-        }))
+        .map((item) => {
+          const model = String(item.providedModelName);
+          const registryMatch = registryMatches?.(model);
+          const registrySummary = registryMatch
+            ? registryMatchSummary(registryMatch)
+            : null;
+          return {
+            id: model,
+            cells: [
+              {
+                columnId: "model",
+                value: model,
+                title: registrySummary ? `${model}\n${registrySummary}` : model,
+                truncateAt: 30,
+                ...(registrySummary
+                  ? { href: registryModelsHref(projectId, model) }
+                  : {}),
+              },
+              {
+                columnId: "tokens",
+                value: item.sum_totalTokens
+                  ? compactNumberFormatter(item.sum_totalTokens as number)
+                  : "0",
+              },
+              {
+                columnId: "cost",
+                value: item.sum_totalCost
+                  ? costFormatter(item.sum_totalCost as number)
+                  : "$0",
+              },
+            ],
+          };
+        })
     : [];
 
   return (

@@ -328,7 +328,11 @@ describe("model registry tRPC router", () => {
     const { projectId, caller } = await createCaller();
     const modelId = `shared-${randomUUID()}`;
     await caller.modelRegistry.upsert(
-      baseModel(projectId, { provider: "conn-a", modelId }),
+      baseModel(projectId, {
+        provider: "conn-a",
+        modelId,
+        defaultParams: { temperature: 0.2 },
+      }),
     );
     await caller.modelRegistry.upsert(
       baseModel(projectId, {
@@ -345,11 +349,19 @@ describe("model registry tRPC router", () => {
     });
     expect(
       found
-        .map(({ provider, status }) => ({ provider, status }))
+        .map(({ provider, status, defaultParams }) => ({
+          provider,
+          status,
+          defaultParams,
+        }))
         .sort((a, b) => a.provider.localeCompare(b.provider)),
     ).toEqual([
-      { provider: "conn-a", status: "active" },
-      { provider: "conn-b", status: "deprecated" },
+      {
+        provider: "conn-a",
+        status: "active",
+        defaultParams: { temperature: 0.2 },
+      },
+      { provider: "conn-b", status: "deprecated", defaultParams: null },
     ]);
   });
 
