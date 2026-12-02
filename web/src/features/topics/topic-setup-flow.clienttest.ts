@@ -6,7 +6,6 @@ import {
   followsTopicRecommendations,
   initialTopicSetupDraft,
   isRecommendedTopicModel,
-  onlyRegistryModels,
   pickRecommendedTopicModel,
   setupWaitMinutes,
   topicConnectionCaption,
@@ -269,24 +268,4 @@ it("names the map after the trace names its filter selects", () => {
 it("names the connection when the project has one provider", () => {
   expect(topicConnectionCaption(connections)).toBe("Amazon Bedrock");
   expect(topicConnectionCaption([])).toBe("No AI connection");
-});
-
-it("offers only the models the registry lists, and keeps the saved one", () => {
-  const groups: Array<[string, string[]]> = [
-    ["openai", ["gpt-4o", "gpt-4o-mini", "retired-model"]],
-    ["other", ["x"]],
-  ];
-  const registry: Array<[string, string[]]> = [["openai", ["gpt-4o"]]];
-
-  expect(onlyRegistryModels(groups, registry)).toEqual([
-    ["openai", ["gpt-4o"]],
-  ]);
-  expect(
-    onlyRegistryModels(groups, registry, {
-      provider: "openai",
-      model: "retired-model",
-    }),
-  ).toEqual([["openai", ["gpt-4o", "retired-model"]]]);
-  // Without a registry list, such as while it loads, the connections' models stay.
-  expect(onlyRegistryModels(groups, null)).toBe(groups);
 });

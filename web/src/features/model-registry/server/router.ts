@@ -62,17 +62,25 @@ type ProjectOwner = {
   organizationId: string;
 };
 
-/** Which `provider` + `modelId` pairs an effective LLM connection can run, and which providers have one. */
+/**
+ * Which `provider` + `modelId` pairs an effective LLM connection can run, and which providers have
+ * one. Decision-only connections and the decision models a text adapter serves are included: the
+ * registry holds them under their own kind.
+ */
 async function getRunnableModelKeys(owner: ProjectOwner) {
   const { data } =
     await new LlmConnectionService().listEffectiveWithAvailableModels({
       owner,
+      includeDecisionModels: true,
     });
   const keys = new Set<string>();
   const providers = new Set<string>();
   for (const connection of data) {
     providers.add(connection.provider);
-    for (const model of connection.availableModels) {
+    for (const model of [
+      ...connection.availableModels,
+      ...(connection.decisionModels ?? []),
+    ]) {
       keys.add(`${connection.provider}::${model}`);
     }
   }

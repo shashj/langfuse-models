@@ -17,11 +17,8 @@ import {
 import { type ConfigureTopicsSettingsInput } from "./useTopicSettings";
 import { topicsSetupPayload } from "./topics-setup";
 import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
-import {
-  onlyRegistryModels,
-  resolveTopicModelSlot,
-  topicModelsFor,
-} from "./topic-setup-flow";
+import { onlyRegistryModels } from "@/src/features/model-registry/registryJudgeModels";
+import { resolveTopicModelSlot, topicModelsFor } from "./topic-setup-flow";
 
 type ConfigureTopicsDialogControllerProps = {
   projectId: string;

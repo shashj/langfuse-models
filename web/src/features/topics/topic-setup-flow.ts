@@ -185,31 +185,6 @@ export function topicProviderGroups(
     .filter(([, models]) => models.length > 0);
 }
 
-/**
- * Narrows a connection-derived picker list to the models the project's registry offers (active
- * entries that a connection can run). `saved` stays in the list so the model a slot already uses
- * can be seen even when the registry no longer offers it. A null registry list, while it loads
- * or for someone who cannot read it, leaves the connections' models as they are.
- */
-export function onlyRegistryModels(
-  groups: Array<[string, string[]]>,
-  registry: Array<[string, string[]]> | null,
-  saved?: JudgeModel | null,
-): Array<[string, string[]]> {
-  if (!registry) return groups;
-  const offered = new Map(registry);
-  return groups
-    .map(([provider, models]): [string, string[]] => [
-      provider,
-      models.filter(
-        (model) =>
-          offered.get(provider)?.includes(model) ||
-          (saved?.provider === provider && saved.model === model),
-      ),
-    ])
-    .filter(([, models]) => models.length > 0);
-}
-
 /** @internal */
 export function pickRecommendedTopicModel(
   slot: "summary" | "embedding" | "clustering",

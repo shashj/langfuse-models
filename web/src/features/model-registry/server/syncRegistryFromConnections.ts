@@ -26,6 +26,7 @@ export async function syncRegistryFromConnections(params: {
     provider: string;
     adapter?: string;
     availableModels: readonly string[];
+    decisionModels?: readonly string[];
   }>;
   force?: boolean;
 }): Promise<number> {

@@ -596,6 +596,7 @@ export class LlmConnectionService {
             projectId,
             organizationId: owner.organizationId,
           },
+          includeDecisionModels: true,
         });
         await syncRegistryFromConnections({
           prisma: this.db,

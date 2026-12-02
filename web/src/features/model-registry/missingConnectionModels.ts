@@ -8,6 +8,11 @@ type OfferingConnection = {
   /** Known for a connection; tells a decision-only adapter's models from chat models. */
   adapter?: string;
   availableModels: readonly string[];
+  /**
+   * The models the connection serves as decision models, when it was listed with them. One that
+   * `availableModels` does not hold is served only for decisions, not for chat.
+   */
+  decisionModels?: readonly string[];
 };
 
 type OfferedModel = { provider: string; modelId: string; kinds: ModelKind[] };
@@ -32,6 +37,16 @@ function offeredModels(
         provider: connection.provider,
         modelId,
         kinds: inferModelKinds({ adapter: connection.adapter, modelId }),
+      });
+    }
+    for (const model of connection.decisionModels ?? []) {
+      const modelId = model.trim();
+      if (!modelId || seen.has(key(connection.provider, modelId))) continue;
+      seen.add(key(connection.provider, modelId));
+      offered.push({
+        provider: connection.provider,
+        modelId,
+        kinds: ["decision"],
       });
     }
   }

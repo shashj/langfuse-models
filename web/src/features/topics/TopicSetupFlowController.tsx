@@ -14,6 +14,7 @@ import { type JudgeModel } from "@/src/features/evals/v2/judgeModel";
 import { useHasProjectAccess } from "@/src/features/rbac/utils/checkProjectAccess";
 import { api } from "@/src/utils/api";
 import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
+import { onlyRegistryModels } from "@/src/features/model-registry/registryJudgeModels";
 import { useTopicsCapture } from "./useTopicsCapture";
 import { type ConfigureTopicsSettingsInput } from "./useTopicSettings";
 import { TopicCostEstimate } from "./TopicCostEstimate";
@@ -28,7 +29,6 @@ import {
   initialTopicSetupDraft,
   resolveTopicModelSlot,
   topicConnectionCaption,
-  onlyRegistryModels,
   topicProviderGroups,
   topicSetupMapName,
   type TopicSetupConnection,

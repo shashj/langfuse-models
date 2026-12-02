@@ -73,6 +73,38 @@ describe("missingConnectionModels kinds", () => {
   });
 });
 
+describe("missingConnectionModels decision models", () => {
+  it("adds a decision model a connection serves although it does not list it, as decision only", () => {
+    expect(
+      missingConnectionModels(
+        [
+          {
+            provider: "google",
+            adapter: "google-ai-studio",
+            availableModels: ["gemini-2.5-flash"],
+            decisionModels: ["gemini-decision-1"],
+          },
+          {
+            provider: "openai",
+            adapter: "openai",
+            availableModels: ["gpt-6-luna"],
+            decisionModels: ["gpt-6-luna"],
+          },
+        ],
+        [],
+      ),
+    ).toEqual([
+      { provider: "google", modelId: "gemini-2.5-flash", kinds: ["chat"] },
+      { provider: "google", modelId: "gemini-decision-1", kinds: ["decision"] },
+      {
+        provider: "openai",
+        modelId: "gpt-6-luna",
+        kinds: ["chat", "decision"],
+      },
+    ]);
+  });
+});
+
 describe("kindCorrections", () => {
   const created = new Date("2026-12-02T10:00:00.000Z");
   const row = (modelId: string, kinds: string[], editedAfterMs = 0) => ({

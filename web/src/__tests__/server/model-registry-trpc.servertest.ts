@@ -527,6 +527,55 @@ describe("model registry tRPC router", () => {
     await expect(kindsOf("edited-embed")).resolves.toEqual(["chat"]);
   });
 
+  it("lists the decision models a connection serves, including those of a decision-only adapter", async () => {
+    const { projectId, caller } = await createCaller();
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-jev",
+        adapter: "typesafe",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: ["jev-test"],
+        withDefaultModels: false,
+      },
+    });
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-google",
+        adapter: "google-ai-studio",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: [],
+        withDefaultModels: true,
+      },
+    });
+
+    const decision = await caller.modelRegistry.listRunnable({
+      projectId,
+      kind: "decision",
+    });
+    const chat = await caller.modelRegistry.listRunnable({
+      projectId,
+      kind: "chat",
+    });
+    const names = (rows: Array<{ provider: string; modelId: string }>) =>
+      rows.map((row) => `${row.provider}/${row.modelId}`);
+
+    // A decision-only adapter's models are decision models and never chat models. A text
+    // adapter's decision model that its normal list does not hold is decision only too.
+    expect(names(decision)).toEqual(
+      expect.arrayContaining([
+        "my-jev/jev-test",
+        "my-google/gemini-decision-1",
+      ]),
+    );
+    expect(names(chat)).not.toContain("my-jev/jev-test");
+    expect(names(chat)).not.toContain("my-google/gemini-decision-1");
+    expect(chat.length).toBeGreaterThan(0);
+  });
+
   it("lets a project member read the registry but not change it", async () => {
     const { project, org, caller: admin } = await createCaller();
     await admin.modelRegistry.upsert(baseModel(project.id));

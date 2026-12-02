@@ -16,6 +16,10 @@ vi.mock("@/src/features/evals/v2/hooks/useEvaluatorTraceSample", () => ({
   }),
 }));
 
+vi.mock("@/src/features/model-registry/hooks/useRegistryJudgeModels", () => ({
+  useRegistryJudgeModels: () => ({ models: null, isPending: false }),
+}));
+
 vi.mock("@/src/utils/api", () => ({
   api: {
     llmApiKey: {
