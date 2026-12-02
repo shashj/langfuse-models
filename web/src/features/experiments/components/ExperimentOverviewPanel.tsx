@@ -67,7 +67,7 @@ export function ExperimentOverviewPanel({
   const registryMatch = registryEntries.data
     ? registryMatchState(registryModel ? [registryModel] : [])
     : undefined;
-  const runModelParams = parseRunModelParams(metadata.model_params);
+  const runModelParams = parseRunModelParams(metadata);
   const pullRequestUrl = metadata["langfuse.pr_url"];
   const githubJobUrl = metadata["langfuse.github_job_url"];
   const safePullRequestUrl = isSafeHttpUrl(pullRequestUrl)
@@ -82,7 +82,11 @@ export function ExperimentOverviewPanel({
     delete additionalMetadata.model;
   }
   delete additionalMetadata.registry_model_id;
-  if (runModelParams) delete additionalMetadata.model_params;
+  if (runModelParams) {
+    for (const key of Object.keys(additionalMetadata)) {
+      if (key.startsWith("model_params.")) delete additionalMetadata[key];
+    }
+  }
   if (safePullRequestUrl) delete additionalMetadata["langfuse.pr_url"];
   if (safeGithubJobUrl) delete additionalMetadata["langfuse.github_job_url"];
   const hasAdditionalMetadata = Object.keys(additionalMetadata).length > 0;
@@ -182,7 +186,7 @@ export function ExperimentOverviewPanel({
                         projectId={projectId}
                         provider={provider}
                         model={model}
-                        modelParams={runModelParams ?? null}
+                        modelParams={runModelParams}
                         match={registryMatch}
                       />
                     ) : null}
