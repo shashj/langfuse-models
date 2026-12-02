@@ -283,6 +283,47 @@ describe("model registry tRPC router", () => {
     expect(one.connection).toBe("model_not_listed");
   });
 
+  it("lists for a picker only active entries that a connection can run", async () => {
+    const { projectId, caller } = await createCaller();
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-openai",
+        adapter: "openai",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: ["listed", "retired"],
+        withDefaultModels: false,
+      },
+    });
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        provider: "my-openai",
+        modelId: "listed",
+        displayName: "Listed",
+      }),
+    );
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        provider: "my-openai",
+        modelId: "retired",
+        status: "deprecated",
+      }),
+    );
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, { provider: "my-openai", modelId: "newer-model" }),
+    );
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, { provider: "no-such-connection", modelId: "x" }),
+    );
+
+    await expect(
+      caller.modelRegistry.listRunnable({ projectId }),
+    ).resolves.toEqual([
+      { provider: "my-openai", modelId: "listed", displayName: "Listed" },
+    ]);
+  });
+
   it("lets a project member read the registry but not change it", async () => {
     const { project, org, caller: admin } = await createCaller();
     await admin.modelRegistry.upsert(baseModel(project.id));

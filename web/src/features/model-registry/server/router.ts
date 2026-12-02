@@ -153,6 +153,38 @@ export const modelRegistryRouter = createTRPCRouter({
       };
     }),
 
+  /**
+   * The models a model picker offers: active entries that a connection can run, with just what
+   * the list needs. Not paged, so a large registry stays complete.
+   */
+  listRunnable: protectedProjectProcedure
+    .input(z.object({ projectId: z.string() }))
+    .query(async ({ input, ctx }) => {
+      throwIfCannotReadRegistry({
+        session: ctx.session,
+        projectId: input.projectId,
+      });
+
+      const runnable = await getRunnableModelKeys({
+        type: "project",
+        projectId: input.projectId,
+        organizationId: ctx.session.orgId,
+      });
+      await syncRegistryFromConnections({
+        prisma: ctx.prisma,
+        projectId: input.projectId,
+        connections: runnable.connections,
+      });
+      const rows = await ctx.prisma.registryModel.findMany({
+        where: { projectId: input.projectId, status: "active" },
+        select: { provider: true, modelId: true, displayName: true },
+        orderBy: [{ provider: "asc" }, { displayName: "asc" }],
+      });
+      return rows.filter((row) =>
+        runnable.keys.has(runnableKey(row.provider, row.modelId)),
+      );
+    }),
+
   getById: protectedProjectProcedure
     .input(z.object({ projectId: z.string(), id: z.string() }))
     .query(async ({ input, ctx }) => {

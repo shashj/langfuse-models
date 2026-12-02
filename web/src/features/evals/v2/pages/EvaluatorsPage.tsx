@@ -74,6 +74,7 @@ import {
 } from "@/src/features/navigation/utils/evals-v2-tabs";
 import { DefaultModelChangeConfirmationDialog } from "../components/Evaluators/ProjectDefaultModel/DefaultModelChangeConfirmationDialog";
 import { useProjectDefaultModel } from "@/src/features/evals/v2/hooks/useProjectDefaultModel";
+import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
 import {
   JudgeModelPicker,
   JudgeModelPickerTrigger,
@@ -211,6 +212,7 @@ function EvaluatorsPageContent({
     projectId,
     source: "overview",
   });
+  const registryModels = useRegistryJudgeModels(projectId);
   const [pagination, setPagination] = usePaginationState(1, 50);
   const [orderBy, setOrderBy] = useOrderByState({
     column: "updatedAt",
@@ -685,7 +687,11 @@ function EvaluatorsPageContent({
                     purpose="projectDefault"
                     open={defaultModelPickerOpen}
                     defaultModel={projectDefaultModel.defaultModel}
-                    providerGroups={projectDefaultModel.providerGroups}
+                    providerGroups={
+                      registryModels?.providerGroups ??
+                      projectDefaultModel.providerGroups
+                    }
+                    modelLabel={registryModels?.modelLabel}
                     onOpenChange={setDefaultModelPickerOpen}
                     onSelectProjectDefault={(model) => {
                       const connection = projectDefaultModel.connections.find(

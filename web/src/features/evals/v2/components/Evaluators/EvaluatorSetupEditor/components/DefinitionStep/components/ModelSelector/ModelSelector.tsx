@@ -18,6 +18,7 @@ import type { EvaluatorSetupStore } from "@/src/features/evals/v2/store/evaluato
 import { useEvalOnboardingAnalytics } from "@/src/features/evals/v2/contexts/EvalOnboardingAnalyticsProvider";
 import { registryEntryToJudgeSelection } from "@/src/features/evals/v2/fns/evaluators/registryEntryToJudgeSelection";
 import { RegistryParamDifferences } from "@/src/features/model-registry/components/RegistryParamDifferences";
+import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
 import { useRegistryParamDifferences } from "@/src/features/model-registry/hooks/useRegistryParamDifferences";
 import { api } from "@/src/utils/api";
 
@@ -44,6 +45,9 @@ export function ModelSelector({
 }) {
   const [configurationOpen, setConfigurationOpen] = useState(false);
   const utils = api.useUtils();
+  // The picker lists the registry's models. Whether the selected model's connection exists is
+  // still read from the connections, so a deprecated model in use is not reported as missing.
+  const registryModels = useRegistryJudgeModels(projectId);
   const onboardingAnalytics = useEvalOnboardingAnalytics();
   const trackModelChange = (modelMode: "default" | "custom") => {
     onboardingAnalytics?.track("eval:onboarding_model_changed", { modelMode });
@@ -122,7 +126,8 @@ export function ModelSelector({
         }}
         mode={state.mode}
         defaultModel={defaultModel}
-        providerGroups={providerGroups}
+        providerGroups={registryModels?.providerGroups ?? providerGroups}
+        modelLabel={registryModels?.modelLabel}
         selectedModel={state.selectedModel}
         onModeChange={(mode) => {
           const hasChanged = mode !== state.mode;
