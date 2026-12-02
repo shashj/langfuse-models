@@ -212,7 +212,7 @@ function EvaluatorsPageContent({
     projectId,
     source: "overview",
   });
-  const { models: registryModels } = useRegistryJudgeModels(projectId);
+  const { models: registryModels } = useRegistryJudgeModels(projectId, "chat");
   const [pagination, setPagination] = usePaginationState(1, 50);
   const [orderBy, setOrderBy] = useOrderByState({
     column: "updatedAt",

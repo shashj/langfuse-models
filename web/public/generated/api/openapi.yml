@@ -5706,7 +5706,8 @@ paths:
     put:
       description: >-
         Replace a registry model. Every writable field is set from the request,
-        so fields that are left out are cleared.
+        so fields that are left out are cleared, except `kinds`, which keeps its
+        current value when it is left out.
       operationId: registryModels_replace
       tags:
         - RegistryModels
@@ -15138,10 +15139,43 @@ components:
       enum:
         - active
         - deprecated
+    RegistryModelKind:
+      title: RegistryModelKind
+      type: string
+      enum:
+        - chat
+        - embedding
+        - decision
+        - other
+      description: >-
+        What a model serves. `other` is for kinds that have no value of their
+        own yet, such as rerank, image or audio models.
+    EmbeddingModelDetails:
+      title: EmbeddingModelDetails
+      type: object
+      properties:
+        dimensions:
+          type: integer
+          nullable: true
+          description: The length of the vectors the model returns.
+        maxInputTokens:
+          type: integer
+          nullable: true
+          description: The most tokens the model reads in one input.
+    RegistryModelDetails:
+      title: RegistryModelDetails
+      type: object
+      description: Facts of a kind, one object per kind that has any.
+      properties:
+        embedding:
+          $ref: '#/components/schemas/EmbeddingModelDetails'
+          nullable: true
     RegistryModelCapabilities:
       title: RegistryModelCapabilities
       type: object
-      description: What the model supports. A field that is left out means unknown.
+      description: >-
+        What the model supports, for a chat model. A field that is left out
+        means unknown.
       properties:
         tools:
           type: boolean
@@ -15174,10 +15208,21 @@ components:
           nullable: true
         status:
           $ref: '#/components/schemas/RegistryModelStatus'
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistryModelKind'
+          description: >-
+            What the model serves. One model can serve several kinds, for
+            example a text-adapter decision model also chats.
+        details:
+          $ref: '#/components/schemas/RegistryModelDetails'
+          nullable: true
+          description: Facts of a kind, such as the dimensions of an embedding model.
         contextWindow:
           type: integer
           nullable: true
-          description: Context window in tokens.
+          description: Context window in tokens. Chat models only.
         maxOutputTokens:
           type: integer
           nullable: true
@@ -15203,6 +15248,7 @@ components:
         - modelId
         - displayName
         - status
+        - kinds
         - capabilities
         - createdAt
         - updatedAt
@@ -15227,10 +15273,23 @@ components:
           $ref: '#/components/schemas/RegistryModelStatus'
           nullable: true
           description: Defaults to `active`.
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistryModelKind'
+          nullable: true
+          description: >-
+            What the model serves, at least one. Left out on create, they are
+            inferred from the model id (`chat` unless the id names an embedding
+            or a decision model). Left out on replace, the current kinds stay.
+        details:
+          $ref: '#/components/schemas/RegistryModelDetails'
+          nullable: true
+          description: Facts of a kind. `embedding` details need the `embedding` kind.
         contextWindow:
           type: integer
           nullable: true
-          description: Context window in tokens.
+          description: Context window in tokens. Chat models only.
         maxOutputTokens:
           type: integer
           nullable: true

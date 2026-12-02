@@ -94,7 +94,7 @@ export const useModelParams = (
   // The models offered are the registry's, once it has loaded. Without access to the registry the
   // connections' own lists are offered.
   const { models: registryModels, isPending: registryPending } =
-    useRegistryJudgeModels(projectId as string);
+    useRegistryJudgeModels(projectId as string, "chat");
   const hasLoadedLlmConnections =
     availableLLMApiKeys.data !== undefined && !registryPending;
 

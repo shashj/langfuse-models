@@ -139,10 +139,13 @@ export const createPrompt = async ({
   if (registryModelId) {
     const registryModel = await prisma.registryModel.findFirst({
       where: { id: registryModelId, projectId },
-      select: { id: true },
+      select: { id: true, kinds: true },
     });
     if (!registryModel) {
       throw new InvalidRequestError("Registry model not found in this project");
+    }
+    if (!registryModel.kinds.includes("chat")) {
+      throw new InvalidRequestError("Only a chat model can be set on a prompt");
     }
   }
 

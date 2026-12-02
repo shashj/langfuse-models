@@ -16,7 +16,14 @@ import {
 } from "./ConfigureTopicsDialog";
 import { type ConfigureTopicsSettingsInput } from "./useTopicSettings";
 import { topicsSetupPayload } from "./topics-setup";
-import { resolveTopicModelSlot, topicModelsFor } from "./topic-setup-flow";
+import { TopicModelRegistryBadge } from "./TopicModelRegistryBadge";
+import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
+import { onlyRegistryModels } from "@/src/features/model-registry/registryJudgeModels";
+import {
+  registryEmbeddingDimensions,
+  resolveTopicModelSlot,
+  topicModelsFor,
+} from "./topic-setup-flow";
 
 type ConfigureTopicsDialogControllerProps = {
   projectId: string;
@@ -89,22 +96,38 @@ function ConfigureTopicsSettings({
   const turnOn = api.topics.setAutomaticProcessing.useMutation({
     onSuccess: () => utils.topics.modelSettings.invalidate({ projectId }),
   });
-  const providerGroups = connections.map<[string, string[]]>((connection) => [
-    connection.provider,
-    topicModelsFor(connection, "chat"),
-  ]);
-  const embeddingGroups = connections
-    .map<[string, string[]]>((connection) => [
+  // Summaries and clustering run on chat models, which the registry lists. Embedding models are
+  // not in it, so that slot keeps the connections' models.
+  const { models: registryModels } = useRegistryJudgeModels(projectId, "chat");
+  const providerGroups = onlyRegistryModels(
+    connections.map<[string, string[]]>((connection) => [
       connection.provider,
-      topicModelsFor(
-        connection,
-        "embedding",
-        stored.embedding?.provider === connection.provider
-          ? stored.embedding.model
-          : null,
-      ),
-    ])
-    .filter(([, models]) => models.length > 0);
+      topicModelsFor(connection, "chat"),
+    ]),
+    registryModels?.providerGroups ?? null,
+  );
+  // The embedding slot lists the registry's embedding models, and starts a picked model's
+  // dimensions from its entry.
+  const { models: embeddingRegistryModels } = useRegistryJudgeModels(
+    projectId,
+    "embedding",
+  );
+  const embeddingGroups = onlyRegistryModels(
+    connections
+      .map<[string, string[]]>((connection) => [
+        connection.provider,
+        topicModelsFor(
+          connection,
+          "embedding",
+          stored.embedding?.provider === connection.provider
+            ? stored.embedding.model
+            : null,
+        ),
+      ])
+      .filter(([, models]) => models.length > 0),
+    embeddingRegistryModels?.providerGroups ?? null,
+    stored.embedding,
+  );
   const draft = {
     summary: stored.summary,
     embedding: stored.embedding,
@@ -241,6 +264,15 @@ function ConfigureTopicsSettings({
     <ConfigureTopicsDialog
       providerGroups={providerGroups}
       embeddingProviderGroups={embeddingGroups}
+      renderModelInfo={(model) => (
+        <TopicModelRegistryBadge projectId={projectId} model={model} />
+      )}
+      embeddingDimensionsFor={(model) =>
+        registryEmbeddingDimensions(
+          embeddingRegistryModels?.modelDetails(model.provider, model.model) ??
+            null,
+        )
+      }
       draft={draft}
       closeDialog={closeDialog}
       canWrite={canWrite}

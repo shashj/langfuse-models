@@ -1,5 +1,9 @@
 import { prisma } from "../../../src/db";
-import { LLMAdapter, supportedModels } from "../../../src/server/llm/types";
+import {
+  isAllowedDecisionModel,
+  LLMAdapter,
+  supportedModels,
+} from "../../../src/server/llm/types";
 import {
   ScenarioContext,
   ScenarioDefinition,
@@ -53,6 +57,7 @@ type RegistryRow = {
   provider: string;
   modelId: string;
   displayName: string;
+  kinds: string[];
 };
 
 const plannedRows = (ctx: ScenarioContext, adapters: LLMAdapter[]) => {
@@ -64,6 +69,10 @@ const plannedRows = (ctx: ScenarioContext, adapters: LLMAdapter[]) => {
         provider: adapter,
         modelId,
         displayName: modelId,
+        // A text adapter's decision model also chats.
+        kinds: isAllowedDecisionModel(adapter, modelId)
+          ? ["chat", "decision"]
+          : ["chat"],
       });
     }
   }
