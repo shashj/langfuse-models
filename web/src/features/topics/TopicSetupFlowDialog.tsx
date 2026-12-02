@@ -88,6 +88,8 @@ export type TopicSetupFlowDialogProps = {
   canAddConnection: boolean;
   embedding: JudgeModel | null;
   embeddingProviderGroups: Array<[string, string[]]>;
+  /** What to show beside a slot's model, such as whether the registry lists it. */
+  renderModelInfo?: (model: JudgeModel) => ReactNode;
   error: string | null;
   /** Failed model test per slot, listed below the model rows. */
   slotErrors?: Partial<Record<"summary" | "embedding" | "clustering", string>>;
@@ -135,6 +137,7 @@ export function TopicSetupFlowDialog({
   canAddConnection,
   embedding,
   embeddingProviderGroups,
+  renderModelInfo,
   error,
   slotErrors = {},
   onAdvancedOpenChange,
@@ -286,6 +289,7 @@ export function TopicSetupFlowDialog({
                           // A check in flight would report on a replaced model.
                           disabled={!canWrite || busy}
                           providerGroups={groups[row.slot]}
+                          info={model ? renderModelInfo?.(model) : null}
                           onConfigureProviders={onConfigureProviders}
                           onSelect={onModelChange[row.slot]}
                         />
@@ -520,6 +524,7 @@ function nextStepDisabled({
 function ModelRow({
   disabled,
   hint,
+  info,
   label,
   model,
   onConfigureProviders,
@@ -529,6 +534,8 @@ function ModelRow({
 }: {
   disabled: boolean;
   hint?: string;
+  /** Shown beside the model. */
+  info?: ReactNode;
   label: string;
   model: JudgeModel | null;
   onConfigureProviders: () => void;
@@ -555,45 +562,48 @@ function ModelRow({
           </Tooltip>
         ) : null}
       </span>
-      <JudgeModelPicker
-        purpose="decision"
-        open={open && !disabled}
-        onOpenChange={setOpen}
-        providerGroups={providerGroups}
-        selectedModel={model}
-        onSelect={onSelect}
-        onConfigureProviders={onConfigureProviders}
-      >
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            disabled={disabled}
-            aria-label={`${label} model`}
-            title={model ? `${model.provider} / ${model.model}` : undefined}
-            className="hover:bg-muted data-[state=open]:bg-muted flex h-8 min-w-0 items-center justify-between gap-2 rounded-md px-2.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <span
-                title={model?.model}
-                className={
-                  model
-                    ? "truncate font-mono text-xs"
-                    : "text-muted-foreground truncate text-sm"
-                }
-              >
-                {model?.model ?? "Select a model"}
+      <div className="flex min-w-0 items-center gap-1">
+        <JudgeModelPicker
+          purpose="decision"
+          open={open && !disabled}
+          onOpenChange={setOpen}
+          providerGroups={providerGroups}
+          selectedModel={model}
+          onSelect={onSelect}
+          onConfigureProviders={onConfigureProviders}
+        >
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={`${label} model`}
+              title={model ? `${model.provider} / ${model.model}` : undefined}
+              className="hover:bg-muted data-[state=open]:bg-muted flex h-8 min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-2.5 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  title={model?.model}
+                  className={
+                    model
+                      ? "truncate font-mono text-xs"
+                      : "text-muted-foreground truncate text-sm"
+                  }
+                >
+                  {model?.model ?? "Select a model"}
+                </span>
+                {recommended ? (
+                  <Badge text="Recommended" color="success" size="sm" />
+                ) : null}
               </span>
-              {recommended ? (
-                <Badge text="Recommended" color="success" size="sm" />
-              ) : null}
-            </span>
-            <ChevronDown
-              size="base"
-              __rawClassName="text-muted-foreground shrink-0"
-            />
-          </button>
-        </PopoverTrigger>
-      </JudgeModelPicker>
+              <ChevronDown
+                size="base"
+                __rawClassName="text-muted-foreground shrink-0"
+              />
+            </button>
+          </PopoverTrigger>
+        </JudgeModelPicker>
+        {info}
+      </div>
     </div>
   );
 }

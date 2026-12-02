@@ -16,9 +16,14 @@ import {
 } from "./ConfigureTopicsDialog";
 import { type ConfigureTopicsSettingsInput } from "./useTopicSettings";
 import { topicsSetupPayload } from "./topics-setup";
+import { TopicModelRegistryBadge } from "./TopicModelRegistryBadge";
 import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
 import { onlyRegistryModels } from "@/src/features/model-registry/registryJudgeModels";
-import { resolveTopicModelSlot, topicModelsFor } from "./topic-setup-flow";
+import {
+  registryEmbeddingDimensions,
+  resolveTopicModelSlot,
+  topicModelsFor,
+} from "./topic-setup-flow";
 
 type ConfigureTopicsDialogControllerProps = {
   projectId: string;
@@ -101,18 +106,28 @@ function ConfigureTopicsSettings({
     ]),
     registryModels?.providerGroups ?? null,
   );
-  const embeddingGroups = connections
-    .map<[string, string[]]>((connection) => [
-      connection.provider,
-      topicModelsFor(
-        connection,
-        "embedding",
-        stored.embedding?.provider === connection.provider
-          ? stored.embedding.model
-          : null,
-      ),
-    ])
-    .filter(([, models]) => models.length > 0);
+  // The embedding slot lists the registry's embedding models, and starts a picked model's
+  // dimensions from its entry.
+  const { models: embeddingRegistryModels } = useRegistryJudgeModels(
+    projectId,
+    "embedding",
+  );
+  const embeddingGroups = onlyRegistryModels(
+    connections
+      .map<[string, string[]]>((connection) => [
+        connection.provider,
+        topicModelsFor(
+          connection,
+          "embedding",
+          stored.embedding?.provider === connection.provider
+            ? stored.embedding.model
+            : null,
+        ),
+      ])
+      .filter(([, models]) => models.length > 0),
+    embeddingRegistryModels?.providerGroups ?? null,
+    stored.embedding,
+  );
   const draft = {
     summary: stored.summary,
     embedding: stored.embedding,
@@ -249,6 +264,15 @@ function ConfigureTopicsSettings({
     <ConfigureTopicsDialog
       providerGroups={providerGroups}
       embeddingProviderGroups={embeddingGroups}
+      renderModelInfo={(model) => (
+        <TopicModelRegistryBadge projectId={projectId} model={model} />
+      )}
+      embeddingDimensionsFor={(model) =>
+        registryEmbeddingDimensions(
+          embeddingRegistryModels?.modelDetails(model.provider, model.model) ??
+            null,
+        )
+      }
       draft={draft}
       closeDialog={closeDialog}
       canWrite={canWrite}

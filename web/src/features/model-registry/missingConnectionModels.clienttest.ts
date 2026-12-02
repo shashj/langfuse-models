@@ -105,6 +105,58 @@ describe("missingConnectionModels decision models", () => {
   });
 });
 
+describe("missingConnectionModels embedding models", () => {
+  it("adds the default embedding models of a connection that offers its default models, as embedding", () => {
+    expect(
+      missingConnectionModels(
+        [
+          {
+            provider: "openai",
+            adapter: "openai",
+            withDefaultModels: true,
+            baseURL: null,
+            availableModels: ["gpt-4o"],
+          },
+          {
+            provider: "compatible",
+            adapter: "openai",
+            withDefaultModels: true,
+            baseURL: "https://routellm.abacus.ai/v1",
+            availableModels: ["gpt-4o"],
+          },
+          {
+            provider: "custom-only",
+            adapter: "openai",
+            withDefaultModels: false,
+            baseURL: null,
+            availableModels: ["my-embed"],
+          },
+        ],
+        [],
+      ),
+    ).toEqual([
+      { provider: "openai", modelId: "gpt-4o", kinds: ["chat"] },
+      {
+        provider: "openai",
+        modelId: "text-embedding-3-small",
+        kinds: ["embedding"],
+      },
+      {
+        provider: "openai",
+        modelId: "text-embedding-3-large",
+        kinds: ["embedding"],
+      },
+      {
+        provider: "openai",
+        modelId: "text-embedding-ada-002",
+        kinds: ["embedding"],
+      },
+      { provider: "compatible", modelId: "gpt-4o", kinds: ["chat"] },
+      { provider: "custom-only", modelId: "my-embed", kinds: ["embedding"] },
+    ]);
+  });
+});
+
 describe("kindCorrections", () => {
   const created = new Date("2026-12-02T10:00:00.000Z");
   const row = (modelId: string, kinds: string[], editedAfterMs = 0) => ({

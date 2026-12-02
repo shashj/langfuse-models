@@ -1,3 +1,4 @@
+import { embeddingModelsFor } from "@/src/features/model-registry/embeddingModels";
 import {
   inferModelKinds,
   type ModelKind,
@@ -8,6 +9,9 @@ type OfferingConnection = {
   /** Known for a connection; tells a decision-only adapter's models from chat models. */
   adapter?: string;
   availableModels: readonly string[];
+  /** With `adapter` and `baseURL`, decides whether the connection serves default embedding models. */
+  withDefaultModels?: boolean;
+  baseURL?: string | null;
   /**
    * The models the connection serves as decision models, when it was listed with them. One that
    * `availableModels` does not hold is served only for decisions, not for chat.
@@ -22,8 +26,11 @@ const UNEDITED_WITHIN_MS = 1000;
 
 const key = (provider: string, modelId: string) => `${provider}::${modelId}`;
 
-/** Each model a connection offers once, trimmed, with the kinds its adapter and name suggest. */
-function offeredModels(
+/**
+ * Each model a connection offers once, trimmed, with the kinds its adapter and name suggest: the
+ * models it lists, the decision models it serves, and its default embedding models.
+ */
+export function connectionModelsWithKinds(
   connections: readonly OfferingConnection[],
 ): OfferedModel[] {
   const seen = new Set<string>();
@@ -49,6 +56,22 @@ function offeredModels(
         kinds: ["decision"],
       });
     }
+    const embeddingDefaults =
+      connection.adapter && connection.withDefaultModels
+        ? embeddingModelsFor({
+            adapter: connection.adapter,
+            baseURL: connection.baseURL,
+          })
+        : [];
+    for (const model of embeddingDefaults) {
+      if (seen.has(key(connection.provider, model))) continue;
+      seen.add(key(connection.provider, model));
+      offered.push({
+        provider: connection.provider,
+        modelId: model,
+        kinds: ["embedding"],
+      });
+    }
   }
   return offered;
 }
@@ -62,7 +85,7 @@ export function missingConnectionModels(
   existing: ReadonlyArray<{ provider: string; modelId: string }>,
 ): OfferedModel[] {
   const known = new Set(existing.map((e) => key(e.provider, e.modelId)));
-  return offeredModels(connections).filter(
+  return connectionModelsWithKinds(connections).filter(
     ({ provider, modelId }) => !known.has(key(provider, modelId)),
   );
 }
@@ -83,7 +106,7 @@ export function kindCorrections(
   }>,
 ): OfferedModel[] {
   const rows = new Map(existing.map((e) => [key(e.provider, e.modelId), e]));
-  return offeredModels(connections).filter((offered) => {
+  return connectionModelsWithKinds(connections).filter((offered) => {
     const row = rows.get(key(offered.provider, offered.modelId));
     if (!row) return false;
     const unedited =

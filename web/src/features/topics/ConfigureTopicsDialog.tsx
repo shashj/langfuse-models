@@ -48,6 +48,10 @@ type ConfigureTopicsDraft = {
 type ConfigureTopicsDialogProps = {
   providerGroups: Array<[string, string[]]>;
   embeddingProviderGroups?: Array<[string, string[]]>;
+  /** The dimensions a picked embedding model starts from, when its registry entry sets them. */
+  embeddingDimensionsFor?: (model: JudgeModel) => number | undefined;
+  /** What to show beside a slot's model, such as whether the registry lists it. */
+  renderModelInfo?: (model: JudgeModel) => ReactNode;
   draft: ConfigureTopicsDraft;
   closeDialog: () => void;
   onConfigureProviders: () => void;
@@ -104,6 +108,8 @@ export function ConfigureTopicsDialog(props: ConfigureTopicsDialogProps) {
     onSlotCommit,
     providerGroups,
     embeddingProviderGroups = providerGroups,
+    embeddingDimensionsFor,
+    renderModelInfo,
     saveError = null,
     saving = false,
     slotChecks,
@@ -235,6 +241,7 @@ export function ConfigureTopicsDialog(props: ConfigureTopicsDialogProps) {
               check={slotChecks?.summary}
               connectionMissing={paused !== null}
               providerGroups={providerGroups}
+              info={summary ? renderModelInfo?.(summary) : null}
               onConfigureProviders={onConfigureProviders}
               onSelect={(model) => {
                 setSummary(model);
@@ -252,10 +259,17 @@ export function ConfigureTopicsDialog(props: ConfigureTopicsDialogProps) {
                 if (embedding) commitSlot("embedding", embedding, value);
               }}
               providerGroups={embeddingProviderGroups}
+              info={embedding ? renderModelInfo?.(embedding) : null}
               onConfigureProviders={onConfigureProviders}
               onSelect={(model) => {
                 setEmbedding(model);
-                commitSlot("embedding", model);
+                const registryDimensions = embeddingDimensionsFor?.(model);
+                const nextDimensions =
+                  registryDimensions === undefined
+                    ? dimensions
+                    : String(registryDimensions);
+                setDimensions(nextDimensions);
+                commitSlot("embedding", model, nextDimensions);
               }}
             >
               {lockedEmbedding && leavesLockedEmbedding ? (
@@ -271,6 +285,7 @@ export function ConfigureTopicsDialog(props: ConfigureTopicsDialogProps) {
               disabled={!canWrite}
               check={slotChecks?.clustering}
               providerGroups={providerGroups}
+              info={clustering ? renderModelInfo?.(clustering) : null}
               onConfigureProviders={onConfigureProviders}
               onSelect={(model) => {
                 setClustering(model);
@@ -321,6 +336,7 @@ function ModelSlot({
   onDimensionsChange,
   onSelect,
   providerGroups,
+  info,
 }: {
   check?: TopicSlotCheck;
   /** Shown under the fields, as wide as them. */
@@ -334,6 +350,8 @@ function ModelSlot({
   onDimensionsChange?: (dimensions: string) => void;
   onSelect: (model: JudgeModel) => void;
   providerGroups: Array<[string, string[]]>;
+  /** Shown beside the model. */
+  info?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const copy = SLOT_COPY[name];
@@ -384,6 +402,7 @@ function ModelSlot({
               </PopoverTrigger>
             </JudgeModelPicker>
           </div>
+          {info}
           {dimensionsInput}
         </div>
         <SlotStatus check={check} recommendation={copy.recommendation} />

@@ -6,8 +6,12 @@ import {
 import {
   DEFAULT_TOPIC_FACETS,
   DEFAULT_TOPIC_RULE_NAME,
+  TOPICS_MAX_EMBEDDING_DIMENSIONS,
+  TOPICS_MIN_EMBEDDING_DIMENSIONS,
 } from "@langfuse/shared/topics";
 import { type JudgeModel } from "@/src/features/evals/v2/judgeModel";
+import { embeddingModelsFor } from "@/src/features/model-registry/embeddingModels";
+import type { RegistryModelDetails } from "@/src/features/model-registry/modelKinds";
 
 /** @knipignore Keeps the setup dialog stories in sync with the production question sequence. */
 export const TOPIC_SETUP_QUESTIONS = DEFAULT_TOPIC_FACETS.map(({ name }) => ({
@@ -86,19 +90,6 @@ const RECOMMENDED_MODELS: Record<
   embedding: [/text-embedding-3-small/i, /embed-v4/i],
   clustering: [/terra/i, /\bsol\b/i, /sonnet-5[-.]5/i],
 };
-
-const OPENAI_EMBEDDING_MODELS = [
-  "text-embedding-3-small",
-  "text-embedding-3-large",
-  "text-embedding-ada-002",
-];
-// gecko is retired; these batch the several texts setup embeds per request.
-// Vertex serves gemini-embedding-2 only on global/multi-region endpoints.
-const GOOGLE_AI_STUDIO_EMBEDDING_MODELS = [
-  "gemini-embedding-001",
-  "gemini-embedding-2",
-];
-const VERTEX_AI_EMBEDDING_MODELS = ["gemini-embedding-001"];
 
 export function isRecommendedTopicModel(
   slot: "summary" | "embedding" | "clustering",
@@ -183,6 +174,22 @@ export function topicProviderGroups(
         ] as [string, string[]],
     )
     .filter(([, models]) => models.length > 0);
+}
+
+/**
+ * The dimensions Topics should start from for an embedding model, from the vector length its
+ * registry entry sets, kept within what Topics stores (a model can be asked for shorter vectors).
+ * Undefined when the entry sets none.
+ */
+export function registryEmbeddingDimensions(
+  details: RegistryModelDetails | null,
+): number | undefined {
+  const dimensions = details?.embedding?.dimensions;
+  if (!dimensions) return undefined;
+  return Math.min(
+    TOPICS_MAX_EMBEDDING_DIMENSIONS,
+    Math.max(TOPICS_MIN_EMBEDDING_DIMENSIONS, dimensions),
+  );
 }
 
 /** @internal */
@@ -394,20 +401,4 @@ function topicQuestionDescription(name: string, stored: string | undefined) {
   return (
     DEFAULT_TOPIC_FACETS.find((facet) => facet.name === name)?.description ?? ""
   );
-}
-
-function embeddingModelsFor({ adapter, baseURL }: TopicSetupConnection) {
-  // OpenAI and its data-residency hosts; compatible hosts and Azure deployments name models themselves.
-  if (adapter === LLMAdapter.OpenAI)
-    return !baseURL ||
-      (URL.canParse(baseURL) &&
-        /(^|\.)api\.openai\.com$/.test(
-          new URL(baseURL).hostname.replace(/\.$/, ""),
-        ))
-      ? OPENAI_EMBEDDING_MODELS
-      : [];
-  if (adapter === LLMAdapter.GoogleAIStudio)
-    return GOOGLE_AI_STUDIO_EMBEDDING_MODELS;
-  if (adapter === LLMAdapter.VertexAI) return VERTEX_AI_EMBEDDING_MODELS;
-  return [];
 }
