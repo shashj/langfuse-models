@@ -318,9 +318,14 @@ describe("model registry tRPC router", () => {
     );
 
     await expect(
-      caller.modelRegistry.listRunnable({ projectId }),
+      caller.modelRegistry.listRunnable({ projectId, kind: "chat" }),
     ).resolves.toEqual([
-      { provider: "my-openai", modelId: "listed", displayName: "Listed" },
+      {
+        provider: "my-openai",
+        modelId: "listed",
+        displayName: "Listed",
+        details: null,
+      },
     ]);
   });
 
@@ -363,6 +368,287 @@ describe("model registry tRPC router", () => {
       },
       { provider: "conn-b", status: "deprecated", defaultParams: null },
     ]);
+  });
+
+  it("stores the kinds and details of a model, and filters and lists by kind", async () => {
+    const { projectId, caller } = await createCaller();
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-openai",
+        adapter: "openai",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: ["chatty", "vectors"],
+        withDefaultModels: false,
+      },
+    });
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        provider: "my-openai",
+        modelId: "chatty",
+        kinds: ["chat", "decision"],
+      }),
+    );
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        provider: "my-openai",
+        modelId: "vectors",
+        kinds: ["embedding"],
+        details: { embedding: { dimensions: 1536, maxInputTokens: 8191 } },
+      }),
+    );
+
+    const { models } = await caller.modelRegistry.getAll({
+      projectId,
+      searchString: "",
+      page: 0,
+      limit: 50,
+    });
+    expect(
+      models.map(({ modelId, kinds, details }) => ({
+        modelId,
+        kinds,
+        details,
+      })),
+    ).toEqual([
+      { modelId: "chatty", kinds: ["chat", "decision"], details: null },
+      {
+        modelId: "vectors",
+        kinds: ["embedding"],
+        details: { embedding: { dimensions: 1536, maxInputTokens: 8191 } },
+      },
+    ]);
+
+    const idsOf = async (kind: "chat" | "decision" | "embedding" | "other") =>
+      (
+        await caller.modelRegistry.getAll({
+          projectId,
+          kind,
+          searchString: "",
+          page: 0,
+          limit: 50,
+        })
+      ).models.map((m) => m.modelId);
+    await expect(idsOf("chat")).resolves.toEqual(["chatty"]);
+    await expect(idsOf("decision")).resolves.toEqual(["chatty"]);
+    await expect(idsOf("embedding")).resolves.toEqual(["vectors"]);
+    await expect(idsOf("other")).resolves.toEqual([]);
+
+    const runnable = async (kind: "chat" | "decision" | "embedding") =>
+      (await caller.modelRegistry.listRunnable({ projectId, kind })).map(
+        (m) => m.modelId,
+      );
+    await expect(runnable("chat")).resolves.toEqual(["chatty"]);
+    await expect(runnable("embedding")).resolves.toEqual(["vectors"]);
+  });
+
+  it("infers the kinds of a model created without them, and keeps them when it is edited without them", async () => {
+    const { projectId, caller } = await createCaller();
+    const luna = await caller.modelRegistry.upsert(
+      baseModel(projectId, { modelId: "gpt-6-luna" }),
+    );
+    const embed = await caller.modelRegistry.upsert(
+      baseModel(projectId, { modelId: "text-embedding-3-small" }),
+    );
+    expect(luna.kinds).toEqual(["chat", "decision"]);
+    expect(embed.kinds).toEqual(["embedding"]);
+
+    const edited = await caller.modelRegistry.upsert({
+      ...baseModel(projectId, { modelId: "gpt-6-luna" }),
+      id: luna.id,
+      displayName: "Luna",
+    });
+    expect(edited.kinds).toEqual(["chat", "decision"]);
+  });
+
+  it("refuses a field the kinds of a model do not have", async () => {
+    const { projectId, caller } = await createCaller();
+    await expect(
+      caller.modelRegistry.upsert(
+        baseModel(projectId, {
+          kinds: ["embedding"],
+          defaultParams: { temperature: 0.2 },
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(
+      caller.modelRegistry.upsert(
+        baseModel(projectId, {
+          kinds: ["chat"],
+          details: { embedding: { dimensions: 8 } },
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("corrects the kinds of an entry nobody edited when sync sees what it is", async () => {
+    const { projectId, caller } = await createCaller();
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-openai",
+        adapter: "openai",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: ["gpt-6-luna", "edited-embed"],
+        withDefaultModels: false,
+      },
+    });
+    // Entries as an older release created them: no kinds, so the default chat.
+    await prisma.registryModel.create({
+      data: {
+        projectId,
+        provider: "my-openai",
+        modelId: "gpt-6-luna",
+        displayName: "gpt-6-luna",
+      },
+    });
+    const edited = await prisma.registryModel.create({
+      data: {
+        projectId,
+        provider: "my-openai",
+        modelId: "edited-embed",
+        displayName: "edited-embed",
+      },
+    });
+    await prisma.registryModel.update({
+      where: { id: edited.id },
+      data: {
+        displayName: "Edited",
+        updatedAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    await caller.modelRegistry.listRunnable({ projectId, kind: "chat" });
+
+    const kindsOf = async (modelId: string) =>
+      (
+        await prisma.registryModel.findFirstOrThrow({
+          where: { projectId, modelId },
+        })
+      ).kinds;
+    await expect(kindsOf("gpt-6-luna")).resolves.toEqual(["chat", "decision"]);
+    await expect(kindsOf("edited-embed")).resolves.toEqual(["chat"]);
+  });
+
+  it("lists the decision models a connection serves, including those of a decision-only adapter", async () => {
+    const { projectId, caller } = await createCaller();
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-jev",
+        adapter: "typesafe",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: ["jev-test"],
+        withDefaultModels: false,
+      },
+    });
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-google",
+        adapter: "google-ai-studio",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: [],
+        withDefaultModels: true,
+      },
+    });
+
+    const decision = await caller.modelRegistry.listRunnable({
+      projectId,
+      kind: "decision",
+    });
+    const chat = await caller.modelRegistry.listRunnable({
+      projectId,
+      kind: "chat",
+    });
+    const names = (rows: Array<{ provider: string; modelId: string }>) =>
+      rows.map((row) => `${row.provider}/${row.modelId}`);
+
+    // A decision-only adapter's models are decision models and never chat models. A text
+    // adapter's decision model that its normal list does not hold is decision only too.
+    expect(names(decision)).toEqual(
+      expect.arrayContaining([
+        "my-jev/jev-test",
+        "my-google/gemini-decision-1",
+      ]),
+    );
+    expect(names(chat)).not.toContain("my-jev/jev-test");
+    expect(names(chat)).not.toContain("my-google/gemini-decision-1");
+    expect(chat.length).toBeGreaterThan(0);
+  });
+
+  it("lists the default embedding models of a connection, with the details an entry sets", async () => {
+    const { projectId, caller } = await createCaller();
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-openai",
+        adapter: "openai",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: [],
+        withDefaultModels: true,
+      },
+    });
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-compatible",
+        adapter: "openai",
+        baseURL: "https://compatible.example.com/v1",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: [],
+        withDefaultModels: true,
+      },
+    });
+    await caller.modelRegistry.upsert({
+      projectId,
+      provider: "my-openai",
+      modelId: "text-embedding-3-small",
+      displayName: "Small embeddings",
+      kinds: ["embedding"],
+      details: { embedding: { dimensions: 1536 } },
+    });
+
+    const embedding = await caller.modelRegistry.listRunnable({
+      projectId,
+      kind: "embedding",
+    });
+    expect(
+      embedding.map(({ provider, modelId, details }) => ({
+        provider,
+        modelId,
+        details,
+      })),
+    ).toEqual([
+      // Ordered by display name, and the entry that was edited has its own.
+      {
+        provider: "my-openai",
+        modelId: "text-embedding-3-small",
+        details: { embedding: { dimensions: 1536 } },
+      },
+      {
+        provider: "my-openai",
+        modelId: "text-embedding-3-large",
+        details: null,
+      },
+      {
+        provider: "my-openai",
+        modelId: "text-embedding-ada-002",
+        details: null,
+      },
+    ]);
+    // A compatible host names its own models, and the chat list never holds an embedding model.
+    const chat = await caller.modelRegistry.listRunnable({
+      projectId,
+      kind: "chat",
+    });
+    expect(chat.some((row) => /embedding/.test(row.modelId))).toBe(false);
   });
 
   it("lets a project member read the registry but not change it", async () => {
@@ -771,6 +1057,54 @@ describe("model registry tRPC router", () => {
 
     expect(fromEvents[entry.id].generationsInWindow).toBe(2);
     expect(fromObservations[entry.id].generationsInWindow).toBe(1);
+  });
+
+  it("counts the embeddings of a model as its usage, and not other observations", async () => {
+    const v4 = await createCaller({ v4BetaEnabled: true });
+    const projectId = v4.projectId;
+    const pricing = await prisma.model.create({
+      data: {
+        scope: "PROJECT",
+        projectId,
+        modelName: `pricing-${randomUUID()}`,
+        matchPattern: "x",
+      },
+    });
+    const entry = await v4.caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        kinds: ["embedding"],
+        pricingModelId: pricing.id,
+      }),
+    );
+
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    await createEventsCh([
+      createEvent({
+        project_id: projectId,
+        model_id: pricing.id,
+        type: "EMBEDDING",
+        start_time: now - day,
+      }),
+      createEvent({
+        project_id: projectId,
+        model_id: pricing.id,
+        type: "EMBEDDING",
+        start_time: now - 2 * day,
+      }),
+      createEvent({
+        project_id: projectId,
+        model_id: pricing.id,
+        type: "SPAN",
+        start_time: now - day,
+      }),
+    ]);
+
+    const usage = await v4.caller.modelRegistry.usage({
+      ...lastDays(30),
+      projectId,
+    });
+    expect(usage[entry.id].generationsInWindow).toBe(2);
   });
 
   describe("experimentUsage", () => {

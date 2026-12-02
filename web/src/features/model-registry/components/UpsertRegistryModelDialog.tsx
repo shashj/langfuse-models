@@ -1,11 +1,12 @@
 import { useId, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { Dialog } from "@/src/components/design-system/Dialog/Dialog";
 import { Form } from "@/src/components/design-system/Form/Form";
 import { AsyncSelectInput } from "@/src/components/design-system/AsyncSelectInput/AsyncSelectInput";
+import { MultiSelectTagInput } from "@/src/components/design-system/MultiSelectTagInput/MultiSelectTagInput";
 import { CodeMirrorEditor } from "@/src/components/editor/CodeMirrorEditor";
 import {
   CAPABILITY_STATES,
@@ -17,6 +18,12 @@ import {
   fieldsFromDefaultParams,
   providerOptionsError,
 } from "@/src/features/model-registry/defaultParams";
+import {
+  MODEL_KIND_LABELS,
+  MODEL_KINDS,
+  modelHasKind,
+  ModelKindSchema,
+} from "@/src/features/model-registry/modelKinds";
 import { showSuccessToast } from "@/src/features/notifications/showSuccessToast";
 import {
   CAPABILITY_KEYS,
@@ -63,6 +70,9 @@ const FormSchema = z.object({
   displayName: z.string().trim().min(1, "Display name is required"),
   description: z.string(),
   status: z.enum(REGISTRY_MODEL_STATUSES),
+  kinds: z.array(ModelKindSchema).min(1, "Pick at least one kind"),
+  embeddingDimensions: optionalPositiveInt,
+  embeddingMaxInputTokens: optionalPositiveInt,
   contextWindow: optionalPositiveInt,
   maxOutputTokens: optionalPositiveInt,
   tools: z.enum(CAPABILITY_STATES),
@@ -92,6 +102,9 @@ function toFormValues(model?: RegistryModelRow): FormValues {
     displayName: model?.displayName ?? "",
     description: model?.description ?? "",
     status: model?.status ?? "active",
+    kinds: model?.kinds ?? ["chat"],
+    embeddingDimensions: toText(model?.details?.embedding?.dimensions),
+    embeddingMaxInputTokens: toText(model?.details?.embedding?.maxInputTokens),
     contextWindow: toText(model?.contextWindow),
     maxOutputTokens: toText(model?.maxOutputTokens),
     tools: getCapabilityState(model?.capabilities ?? {}, "tools"),
@@ -136,6 +149,11 @@ export function UpsertRegistryModelDialog({
     resolver: zodResolver(FormSchema),
     defaultValues: toFormValues(model),
   });
+  // The fields a model has follow its kinds: limits, capabilities and parameters are a chat
+  // model's, and the vector size is an embedding model's.
+  const kinds = useWatch({ control: form.control, name: "kinds" });
+  const isChat = modelHasKind(kinds, "chat");
+  const isEmbedding = modelHasKind(kinds, "embedding");
 
   // There are hundreds of model definitions, so the list is searched on the server. A search
   // that only filtered the first page would never reach definitions further down the alphabet.
@@ -178,6 +196,13 @@ export function UpsertRegistryModelDialog({
 
   const submit = (values: FormValues) => {
     const defaultParams = defaultParamsFromFields(values);
+    const embeddingDetails = {
+      dimensions: toNumber(values.embeddingDimensions),
+      maxInputTokens: toNumber(values.embeddingMaxInputTokens),
+    };
+    const hasEmbeddingDetails = Object.values(embeddingDetails).some(
+      (value) => value !== undefined,
+    );
 
     upsert.mutate({
       projectId,
@@ -187,10 +212,19 @@ export function UpsertRegistryModelDialog({
       displayName: values.displayName,
       description: values.description.trim() || null,
       status: values.status,
-      contextWindow: toNumber(values.contextWindow) ?? null,
-      maxOutputTokens: toNumber(values.maxOutputTokens) ?? null,
-      capabilities: capabilitiesFromStates(values),
-      defaultParams,
+      kinds: values.kinds,
+      details:
+        modelHasKind(values.kinds, "embedding") && hasEmbeddingDetails
+          ? { embedding: embeddingDetails }
+          : null,
+      // What a kind does not have is not sent, so a field left over from a kind that was
+      // switched off cannot be saved.
+      contextWindow: isChat ? (toNumber(values.contextWindow) ?? null) : null,
+      maxOutputTokens: isChat
+        ? (toNumber(values.maxOutputTokens) ?? null)
+        : null,
+      capabilities: isChat ? capabilitiesFromStates(values) : {},
+      defaultParams: isChat ? defaultParams : null,
       pricingModelId:
         values.pricingModelId === AUTOMATIC_PRICING
           ? null
@@ -258,77 +292,120 @@ export function UpsertRegistryModelDialog({
               label: status === "active" ? "Active" : "Deprecated",
             }))}
           />
-          <Form.InputField
-            control={form.control}
-            name="contextWindow"
-            label="Context window (tokens)"
-            inputMode="numeric"
-          />
-          <Form.InputField
-            control={form.control}
-            name="maxOutputTokens"
-            label="Max output tokens"
-            inputMode="numeric"
-          />
-          <p className="text-muted-foreground text-sm">
-            {CAPABILITY_DESCRIPTION}
-          </p>
-          {CAPABILITY_KEYS.map((key) => (
-            <Form.SelectInputField
-              key={key}
-              control={form.control}
-              name={key}
-              label={CAPABILITY_LABELS[key]}
-              placeholder="Select"
-              options={CAPABILITY_STATES.map((state) => ({
-                value: state,
-                label: CAPABILITY_STATE_LABELS[state],
-              }))}
-            />
-          ))}
-          <Form.InputField
-            control={form.control}
-            name="temperature"
-            label="Default temperature"
-            inputMode="decimal"
-          />
-          <Form.InputField
-            control={form.control}
-            name="topP"
-            label="Default top P"
-            inputMode="decimal"
-          />
-          <Form.InputField
-            control={form.control}
-            name="maxTokens"
-            label="Default max tokens"
-            inputMode="numeric"
-          />
-          <Form.InputField
-            control={form.control}
-            name="maxReasoningTokens"
-            label="Default max reasoning tokens"
-            description="Token budget for model thinking. Use -1 to let the provider decide and 0 to turn it off. Which models support it depends on the provider."
-            inputMode="numeric"
-          />
           <Form.Field
             control={form.control}
-            name="providerOptions"
-            label="Provider options"
-            description='Extra options sent to the provider, as a JSON object. For example {"reasoning_effort": "high"} sets the reasoning effort of OpenAI reasoning models. Check your provider&apos;s API reference for supported values.'
+            name="kinds"
+            label="Kinds"
+            description="What the model serves. One model can serve several kinds: a text-adapter decision model also chats."
           >
             {(field) => (
-              <CodeMirrorEditor
+              <MultiSelectTagInput
+                id={field.id}
                 value={field.value}
-                onChange={field.onChange}
-                onBlur={field.onBlur}
-                mode="json"
-                lineNumbers={false}
-                minHeight={80}
-                placeholder='{"reasoning_effort": "high"}'
+                onValueChange={field.onChange}
+                options={MODEL_KINDS.map((kind) => ({
+                  value: kind,
+                  label: MODEL_KIND_LABELS[kind],
+                }))}
+                placeholder="Select kinds"
+                searchPlaceholder="Search kinds"
+                emptyMessage="No kind found"
+                aria-describedby={field.inputDescribedById}
               />
             )}
           </Form.Field>
+          {isEmbedding ? (
+            <>
+              <Form.InputField
+                control={form.control}
+                name="embeddingDimensions"
+                label="Embedding dimensions"
+                description="The length of the vectors the model returns."
+                inputMode="numeric"
+              />
+              <Form.InputField
+                control={form.control}
+                name="embeddingMaxInputTokens"
+                label="Max input tokens"
+                inputMode="numeric"
+              />
+            </>
+          ) : null}
+          {isChat ? (
+            <>
+              <Form.InputField
+                control={form.control}
+                name="contextWindow"
+                label="Context window (tokens)"
+                inputMode="numeric"
+              />
+              <Form.InputField
+                control={form.control}
+                name="maxOutputTokens"
+                label="Max output tokens"
+                inputMode="numeric"
+              />
+              <p className="text-muted-foreground text-sm">
+                {CAPABILITY_DESCRIPTION}
+              </p>
+              {CAPABILITY_KEYS.map((key) => (
+                <Form.SelectInputField
+                  key={key}
+                  control={form.control}
+                  name={key}
+                  label={CAPABILITY_LABELS[key]}
+                  placeholder="Select"
+                  options={CAPABILITY_STATES.map((state) => ({
+                    value: state,
+                    label: CAPABILITY_STATE_LABELS[state],
+                  }))}
+                />
+              ))}
+              <Form.InputField
+                control={form.control}
+                name="temperature"
+                label="Default temperature"
+                inputMode="decimal"
+              />
+              <Form.InputField
+                control={form.control}
+                name="topP"
+                label="Default top P"
+                inputMode="decimal"
+              />
+              <Form.InputField
+                control={form.control}
+                name="maxTokens"
+                label="Default max tokens"
+                inputMode="numeric"
+              />
+              <Form.InputField
+                control={form.control}
+                name="maxReasoningTokens"
+                label="Default max reasoning tokens"
+                description="Token budget for model thinking. Use -1 to let the provider decide and 0 to turn it off. Which models support it depends on the provider."
+                inputMode="numeric"
+              />
+              <Form.Field
+                control={form.control}
+                name="providerOptions"
+                label="Provider options"
+                description='Extra options sent to the provider, as a JSON object. For example {"reasoning_effort": "high"} sets the reasoning effort of OpenAI reasoning models. Check your provider&apos;s API reference for supported values.'
+              >
+                {(field) => (
+                  <CodeMirrorEditor
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    mode="json"
+                    lineNumbers={false}
+                    minHeight={80}
+                    placeholder='{"reasoning_effort": "high"}'
+                  />
+                )}
+              </Form.Field>
+            </>
+          ) : null}
           <Form.Field
             control={form.control}
             name="pricingModelId"

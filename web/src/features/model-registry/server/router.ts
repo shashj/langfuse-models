@@ -4,6 +4,13 @@ import { type Session } from "next-auth";
 
 import { LangfuseNotFoundError, type Prisma } from "@langfuse/shared";
 import { escapeSqlLikePattern } from "@langfuse/shared/src/server";
+import { connectionModelsWithKinds } from "@/src/features/model-registry/missingConnectionModels";
+import {
+  inferModelKinds,
+  ModelKindSchema,
+  parseModelKinds,
+  RegistryModelDetailsSchema,
+} from "@/src/features/model-registry/modelKinds";
 import { auditLog } from "@/src/features/audit-logs/auditLog";
 import { LlmConnectionService } from "@/src/features/llm-api-key/server/llmConnectionService";
 import {
@@ -57,19 +64,24 @@ type ProjectOwner = {
   organizationId: string;
 };
 
-/** Which `provider` + `modelId` pairs an effective LLM connection can run, and which providers have one. */
+/**
+ * Which `provider` + `modelId` pairs an effective LLM connection can run, and which providers have
+ * one. Decision-only connections, the decision models a text adapter serves and the default
+ * embedding models are included: the registry holds them under their own kind.
+ */
 async function getRunnableModelKeys(owner: ProjectOwner) {
   const { data } =
     await new LlmConnectionService().listEffectiveWithAvailableModels({
       owner,
+      includeDecisionModels: true,
     });
   const keys = new Set<string>();
   const providers = new Set<string>();
   for (const connection of data) {
     providers.add(connection.provider);
-    for (const model of connection.availableModels) {
-      keys.add(`${connection.provider}::${model}`);
-    }
+  }
+  for (const { provider, modelId } of connectionModelsWithKinds(data)) {
+    keys.add(`${provider}::${modelId}`);
   }
   return { keys, providers, connections: data };
 }
@@ -101,6 +113,7 @@ export const modelRegistryRouter = createTRPCRouter({
       const search = escapeSqlLikePattern(input.searchString.trim());
       const where: Prisma.RegistryModelWhereInput = {
         projectId: input.projectId,
+        ...(input.kind ? { kinds: { has: input.kind } } : {}),
         ...(search
           ? {
               OR: [
@@ -154,11 +167,13 @@ export const modelRegistryRouter = createTRPCRouter({
     }),
 
   /**
-   * The models a model picker offers: active entries that a connection can run, with just what
-   * the list needs. Not paged, so a large registry stays complete.
+   * The models a model picker offers: active entries of one kind that a connection can run, with
+   * just what the list needs. Not paged, so a large registry stays complete.
    */
   listRunnable: protectedProjectProcedure
-    .input(z.object({ projectId: z.string() }))
+    // The kind is required, so that a picker cannot start listing a kind it cannot run by leaving
+    // it out.
+    .input(z.object({ projectId: z.string(), kind: ModelKindSchema }))
     .query(async ({ input, ctx }) => {
       throwIfCannotReadRegistry({
         session: ctx.session,
@@ -176,13 +191,27 @@ export const modelRegistryRouter = createTRPCRouter({
         connections: runnable.connections,
       });
       const rows = await ctx.prisma.registryModel.findMany({
-        where: { projectId: input.projectId, status: "active" },
-        select: { provider: true, modelId: true, displayName: true },
+        where: {
+          projectId: input.projectId,
+          status: "active",
+          kinds: { has: input.kind },
+        },
+        select: {
+          provider: true,
+          modelId: true,
+          displayName: true,
+          details: true,
+        },
         orderBy: [{ provider: "asc" }, { displayName: "asc" }],
       });
-      return rows.filter((row) =>
-        runnable.keys.has(runnableKey(row.provider, row.modelId)),
-      );
+      return rows
+        .filter((row) =>
+          runnable.keys.has(runnableKey(row.provider, row.modelId)),
+        )
+        .map(({ details, ...row }) => ({
+          ...row,
+          details: RegistryModelDetailsSchema.safeParse(details).data ?? null,
+        }));
     }),
 
   getById: protectedProjectProcedure
@@ -343,6 +372,7 @@ export const modelRegistryRouter = createTRPCRouter({
           provider: connection.provider,
           modelId,
           displayName: modelId,
+          kinds: inferModelKinds({ adapter: connection.adapter, modelId }),
         })),
       );
 
@@ -408,6 +438,7 @@ export const modelRegistryRouter = createTRPCRouter({
         displayName: true,
         modelId: true,
         status: true,
+        kinds: true,
         defaultParams: true,
         pricingModel: { select: { id: true, modelName: true } },
       } satisfies Prisma.RegistryModelSelect;
@@ -457,6 +488,7 @@ export const modelRegistryRouter = createTRPCRouter({
           displayName: entry.displayName,
           modelId: entry.modelId,
           status: entry.status,
+          kinds: parseModelKinds(entry.kinds),
           defaultParams: entry.defaultParams,
           pricingModelId: pricing.get(entry.id)?.id ?? null,
         }));

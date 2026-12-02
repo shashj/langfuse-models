@@ -101,6 +101,25 @@ describe("createExperiment with a registry model", () => {
     expect(plainRun.metadata).not.toHaveProperty("registry_model_id");
   });
 
+  it("rejects a registry model that is not a chat model", async () => {
+    const { projectId, caller } = await createCaller();
+    const embedding = await caller.modelRegistry.upsert({
+      projectId,
+      provider: "openai",
+      modelId: "text-embedding-3-small",
+      displayName: "Embeddings",
+    });
+    expect(embedding.kinds).toEqual(["embedding"]);
+
+    const input = await experimentInput(projectId);
+    await expect(
+      caller.experiments.createExperiment({
+        ...input,
+        modelConfig: { ...input.modelConfig, registryModelId: embedding.id },
+      }),
+    ).rejects.toThrow(/only a chat model/i);
+  });
+
   it("rejects a registry model from another project", async () => {
     const { projectId, caller } = await createCaller();
     const { projectId: otherProjectId, caller: otherCaller } =

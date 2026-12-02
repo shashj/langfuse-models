@@ -6,8 +6,12 @@ import {
 import {
   DEFAULT_TOPIC_FACETS,
   DEFAULT_TOPIC_RULE_NAME,
+  TOPICS_MAX_EMBEDDING_DIMENSIONS,
+  TOPICS_MIN_EMBEDDING_DIMENSIONS,
 } from "@langfuse/shared/topics";
 import { type JudgeModel } from "@/src/features/evals/v2/judgeModel";
+import { embeddingModelsFor } from "@/src/features/model-registry/embeddingModels";
+import type { RegistryModelDetails } from "@/src/features/model-registry/modelKinds";
 
 /** @knipignore Keeps the setup dialog stories in sync with the production question sequence. */
 export const TOPIC_SETUP_QUESTIONS = DEFAULT_TOPIC_FACETS.map(({ name }) => ({
@@ -86,19 +90,6 @@ const RECOMMENDED_MODELS: Record<
   embedding: [/text-embedding-3-small/i, /embed-v4/i],
   clustering: [/terra/i, /\bsol\b/i, /sonnet-5[-.]5/i],
 };
-
-const OPENAI_EMBEDDING_MODELS = [
-  "text-embedding-3-small",
-  "text-embedding-3-large",
-  "text-embedding-ada-002",
-];
-// gecko is retired; these batch the several texts setup embeds per request.
-// Vertex serves gemini-embedding-2 only on global/multi-region endpoints.
-const GOOGLE_AI_STUDIO_EMBEDDING_MODELS = [
-  "gemini-embedding-001",
-  "gemini-embedding-2",
-];
-const VERTEX_AI_EMBEDDING_MODELS = ["gemini-embedding-001"];
 
 export function isRecommendedTopicModel(
   slot: "summary" | "embedding" | "clustering",
@@ -186,28 +177,19 @@ export function topicProviderGroups(
 }
 
 /**
- * Narrows a connection-derived picker list to the models the project's registry offers (active
- * entries that a connection can run). `saved` stays in the list so the model a slot already uses
- * can be seen even when the registry no longer offers it. A null registry list, while it loads
- * or for someone who cannot read it, leaves the connections' models as they are.
+ * The dimensions Topics should start from for an embedding model, from the vector length its
+ * registry entry sets, kept within what Topics stores (a model can be asked for shorter vectors).
+ * Undefined when the entry sets none.
  */
-export function onlyRegistryModels(
-  groups: Array<[string, string[]]>,
-  registry: Array<[string, string[]]> | null,
-  saved?: JudgeModel | null,
-): Array<[string, string[]]> {
-  if (!registry) return groups;
-  const offered = new Map(registry);
-  return groups
-    .map(([provider, models]): [string, string[]] => [
-      provider,
-      models.filter(
-        (model) =>
-          offered.get(provider)?.includes(model) ||
-          (saved?.provider === provider && saved.model === model),
-      ),
-    ])
-    .filter(([, models]) => models.length > 0);
+export function registryEmbeddingDimensions(
+  details: RegistryModelDetails | null,
+): number | undefined {
+  const dimensions = details?.embedding?.dimensions;
+  if (!dimensions) return undefined;
+  return Math.min(
+    TOPICS_MAX_EMBEDDING_DIMENSIONS,
+    Math.max(TOPICS_MIN_EMBEDDING_DIMENSIONS, dimensions),
+  );
 }
 
 /** @internal */
@@ -419,20 +401,4 @@ function topicQuestionDescription(name: string, stored: string | undefined) {
   return (
     DEFAULT_TOPIC_FACETS.find((facet) => facet.name === name)?.description ?? ""
   );
-}
-
-function embeddingModelsFor({ adapter, baseURL }: TopicSetupConnection) {
-  // OpenAI and its data-residency hosts; compatible hosts and Azure deployments name models themselves.
-  if (adapter === LLMAdapter.OpenAI)
-    return !baseURL ||
-      (URL.canParse(baseURL) &&
-        /(^|\.)api\.openai\.com$/.test(
-          new URL(baseURL).hostname.replace(/\.$/, ""),
-        ))
-      ? OPENAI_EMBEDDING_MODELS
-      : [];
-  if (adapter === LLMAdapter.GoogleAIStudio)
-    return GOOGLE_AI_STUDIO_EMBEDDING_MODELS;
-  if (adapter === LLMAdapter.VertexAI) return VERTEX_AI_EMBEDDING_MODELS;
-  return [];
 }

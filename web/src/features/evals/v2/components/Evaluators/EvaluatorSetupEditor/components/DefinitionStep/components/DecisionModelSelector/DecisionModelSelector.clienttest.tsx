@@ -11,6 +11,23 @@ const connection = vi.hoisted(() => ({
   customModels: [] as string[],
 }));
 
+// The decision models the registry offers; null leaves the connections' own list.
+const registry = vi.hoisted(() => ({
+  groups: null as Array<[string, string[]]> | null,
+}));
+
+vi.mock("@/src/features/model-registry/hooks/useRegistryJudgeModels", () => ({
+  useRegistryJudgeModels: () => ({
+    models: registry.groups
+      ? {
+          providerGroups: registry.groups,
+          modelLabel: (_: string, m: string) => m,
+        }
+      : null,
+    isPending: false,
+  }),
+}));
+
 vi.mock("@/src/utils/api", () => ({
   api: {
     llmApiKey: {
@@ -34,6 +51,7 @@ describe("DecisionModelSelector", () => {
   });
 
   beforeEach(() => {
+    registry.groups = null;
     connection.provider = "jev";
     connection.adapter = "typesafe";
     connection.withDefaultModels = true;
@@ -121,5 +139,27 @@ describe("DecisionModelSelector", () => {
     expect(
       screen.getByText(/"jev" is not a decision-model connection/),
     ).toBeInTheDocument();
+  });
+
+  it("offers no default model that the registry does not list as a decision model", () => {
+    connection.provider = "openai";
+    connection.adapter = "openai";
+    registry.groups = [["openai", ["some-other-model"]]];
+    const store = createEvaluatorSetupStore({
+      initialEvaluator: null,
+      initialType: "DECISION_MODEL",
+      mode: "create",
+    });
+
+    render(
+      <DecisionModelSelector
+        projectId="project"
+        store={store}
+        onConfigureProviders={vi.fn()}
+      />,
+      { wrapper: LayerProvider },
+    );
+
+    expect(screen.getByRole("button")).not.toHaveTextContent("gpt-6-luna");
   });
 });

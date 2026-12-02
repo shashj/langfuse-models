@@ -291,10 +291,15 @@ export const experimentsRouter = createTRPCRouter({
             id: input.modelConfig.registryModelId,
             projectId: input.projectId,
           },
-          select: { id: true },
+          select: { id: true, kinds: true },
         });
         if (!registryModel) {
           throw new InvalidRequestError("Registry model not found");
+        }
+        if (!registryModel.kinds.includes("chat")) {
+          throw new InvalidRequestError(
+            "Only a chat model can run an experiment",
+          );
         }
       }
 

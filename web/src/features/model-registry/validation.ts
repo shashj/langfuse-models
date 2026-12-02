@@ -1,5 +1,12 @@
 import { z } from "zod";
 import { ZodModelConfig } from "@langfuse/shared";
+import {
+  ModelKindSchema,
+  ModelKindsSchema,
+  RegistryModelDetailsSchema,
+  type ModelKind,
+  type RegistryModelDetails,
+} from "@/src/features/model-registry/modelKinds";
 
 export const REGISTRY_MODEL_STATUSES = ["active", "deprecated"] as const;
 export const RegistryModelStatusSchema = z.enum(REGISTRY_MODEL_STATUSES);
@@ -47,6 +54,11 @@ export const UpsertRegistryModelSchema = z.object({
   displayName: z.string().trim().min(1, "Display name is required"),
   description: z.string().trim().nullish(),
   status: RegistryModelStatusSchema.default("active"),
+  // What the model serves. Left out, a new entry's kinds are inferred from the model id and an
+  // edited entry keeps its own: a list has no "empty" value that could mean "reset".
+  kinds: ModelKindsSchema.optional(),
+  // Facts of a kind, such as the dimensions of an embedding model. Cleared when left out.
+  details: RegistryModelDetailsSchema.nullish(),
   contextWindow: z.number().int().positive().nullish(),
   maxOutputTokens: z.number().int().positive().nullish(),
   capabilities: RegistryModelCapabilitiesSchema.default({}),
@@ -62,6 +74,8 @@ export const UpsertRegistryModelSchema = z.object({
 export const RegistryModelListInputSchema = z.object({
   projectId: z.string(),
   searchString: z.string().default(""),
+  // Only entries that serve this kind.
+  kind: ModelKindSchema.optional(),
   // Zero-based, matching the table's pagination state.
   page: z.number().int().nonnegative().default(0),
   limit: z.number().int().positive().max(200).default(50),
@@ -97,6 +111,8 @@ export type RegistryModelRow = {
   displayName: string;
   description: string | null;
   status: RegistryModelStatus;
+  kinds: ModelKind[];
+  details: RegistryModelDetails | null;
   contextWindow: number | null;
   maxOutputTokens: number | null;
   capabilities: RegistryModelCapabilities;
