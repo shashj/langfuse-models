@@ -18,7 +18,7 @@ const MAX_MODELS_PER_LOOKUP = 100;
  * while it loads, and for someone who cannot read the registry, so the caller shows no badge.
  * `provider` is for places that know it; the others match on the model id alone.
  */
-function useRegistryModelMatches(projectId: string, models: string[]) {
+export function useRegistryModelMatches(projectId: string, models: string[]) {
   const canReadModels = useHasProjectAccess({
     projectId,
     scope: "models:read",

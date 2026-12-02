@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { Popover, PopoverContent } from "@/src/components/ui/popover";
+import { registryModelsHref } from "@/src/features/model-registry/registryHref";
 import { getCapabilityState } from "@/src/features/model-registry/capabilityState";
 import { getConnectionProblem } from "@/src/features/model-registry/connectionProblem";
 import { describeParams } from "@/src/features/model-registry/paramDifferences";
@@ -14,10 +15,6 @@ import {
 import { api } from "@/src/utils/api";
 
 type Match = RegistryMatch<RegistryLookupEntry>;
-
-/** The Models page filtered to one model. */
-const registryHref = (projectId: string, modelId: string) =>
-  `/project/${projectId}/models?search=${encodeURIComponent(modelId)}`;
 
 const CAPABILITY_STATE_TEXT = {
   supported: "Supported",
@@ -164,7 +161,7 @@ export function RegistryModelPopover({
             modelName={modelName}
           />
           <Link
-            href={registryHref(projectId, modelName)}
+            href={registryModelsHref(projectId, modelName)}
             className="text-primary-accent text-sm hover:underline"
           >
             {match.state === "none"

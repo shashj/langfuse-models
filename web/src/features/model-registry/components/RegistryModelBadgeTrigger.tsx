@@ -1,8 +1,11 @@
 import { forwardRef, type ComponentPropsWithoutRef } from "react";
 
+import { Boxes } from "@langfuse/icons";
+
 import { Badge } from "@/src/components/design-system/Badge/Badge";
 import type { RegistryLookupEntry } from "@/src/features/model-registry/hooks/useRegistryModelMatches";
 import type { RegistryMatch } from "@/src/features/model-registry/registryMatchState";
+import { cn } from "@/src/utils/tailwind";
 
 type Match = RegistryMatch<RegistryLookupEntry>;
 
@@ -29,12 +32,35 @@ function getBadge(match: Match) {
  */
 export const RegistryModelBadgeTrigger = forwardRef<
   HTMLButtonElement,
-  { match: Match; modelName: string } & Omit<
-    ComponentPropsWithoutRef<"button">,
-    "children" | "className"
-  >
->(({ match, modelName, ...buttonProps }, ref) => {
+  {
+    match: Match;
+    modelName: string;
+    /** Only the registry icon, for a table cell or a dense list. The badge text is its title. */
+    compact?: boolean;
+  } & Omit<ComponentPropsWithoutRef<"button">, "children" | "className">
+>(({ match, modelName, compact = false, ...buttonProps }, ref) => {
   const badge = getBadge(match);
+  if (compact) {
+    return (
+      <button
+        {...buttonProps}
+        ref={ref}
+        type="button"
+        className="inline-flex shrink-0 items-center"
+        title={badge.text}
+        aria-label={`Registry details of ${modelName}`}
+      >
+        <Boxes
+          size="sm"
+          color={match.state === "deprecated" ? "inherit" : "muted"}
+          __rawClassName={cn(
+            match.state === "deprecated" && "text-dark-yellow",
+            match.state === "none" && "opacity-50",
+          )}
+        />
+      </button>
+    );
+  }
   return (
     <button
       {...buttonProps}
