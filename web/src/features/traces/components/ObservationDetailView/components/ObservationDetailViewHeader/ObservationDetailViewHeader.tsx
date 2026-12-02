@@ -1,4 +1,6 @@
 import { pickRegistryModelForGeneration } from "@/src/features/model-registry/pickRegistryModel";
+import { registryModelsHref } from "@/src/features/model-registry/registryHref";
+import { registryDetailsRows } from "@/src/features/model-registry/registryDetailsRows";
 import { memo } from "react";
 import { UpsertModelFormDialogController } from "@/src/features/models/components/UpsertModelFormDialog/UpsertModelFormDialogController";
 import {
@@ -71,10 +73,6 @@ export interface ObservationDetailViewHeaderProps {
   subtreeMetrics?: AggregatedTraceMetrics | null;
   treeNodeTotalCost?: Decimal;
 }
-
-/** The Models page filtered to one registry model. */
-const registryModelHref = (projectId: string, modelId: string) =>
-  `/project/${projectId}/models?search=${encodeURIComponent(modelId)}`;
 
 export const ObservationDetailViewHeader = memo(
   function ObservationDetailViewHeader({
@@ -296,15 +294,28 @@ export const ObservationDetailViewHeader = memo(
           observationRegistryModels.data,
           observation.model,
         );
-        metrics.push({
-          id: "model",
-          type: "link",
-          href: registryModel
-            ? registryModelHref(projectId, registryModel.modelId)
-            : `/project/${projectId}/settings/models/${observation.internalModelId}`,
-          text: observation.model,
-          searchText: `model ${observation.model}`,
-        });
+        // A model in the registry opens what its entry sets; one that is not links to the model
+        // definition that prices it.
+        if (registryModel) {
+          metrics.push({
+            id: "model",
+            type: "details",
+            text: observation.model,
+            title: registryModel.displayName,
+            href: registryModelsHref(projectId, registryModel.modelId),
+            linkText: "Open in the registry →",
+            searchText: `model ${observation.model} ${registryModel.displayName}`,
+            rows: registryDetailsRows(registryModel),
+          });
+        } else {
+          metrics.push({
+            id: "model",
+            type: "link",
+            href: `/project/${projectId}/settings/models/${observation.internalModelId}`,
+            text: observation.model,
+            searchText: `model ${observation.model}`,
+          });
+        }
       }
       if (observation.promptId && !prompt.isLoading && prompt.data)
         metrics.push({
@@ -324,7 +335,7 @@ export const ObservationDetailViewHeader = memo(
         metrics.push({
           id: "prompt-model-mismatch",
           type: "link",
-          href: registryModelHref(projectId, promptModel.modelId),
+          href: registryModelsHref(projectId, promptModel.modelId),
           label: "prompt expects",
           text: promptModelMismatch.expectedModel,
           searchText: `prompt expects model ${promptModelMismatch.expectedModel}`,

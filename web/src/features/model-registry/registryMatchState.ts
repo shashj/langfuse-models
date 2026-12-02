@@ -1,5 +1,11 @@
 type MatchableEntry = { provider: string; status: string };
 
+/** What the registry badge and popover need of an entry: enough to name it and open it. */
+export type RegistryMatchEntry = MatchableEntry & {
+  id: string;
+  displayName: string;
+};
+
 /**
  * How a model that is shown somewhere relates to the registry. `ambiguous` means several active
  * entries have the model id under different connections and the place that shows the model does

@@ -2,6 +2,9 @@ import { ExpandToggle } from "@/src/components/design-system/ExpandToggle/Expand
 import { buildLocalIsoDatePresentation } from "@/src/utils/dates";
 import { useState } from "react";
 import Link from "next/link";
+import { RegistryModelInfo } from "@/src/features/model-registry/components/RegistryModelInfo";
+import { parseRunModelParams } from "@/src/features/model-registry/parseRunModelParams";
+import { registryMatchState } from "@/src/features/model-registry/registryMatchState";
 import { resolveRegistryModelForRun } from "@/src/features/model-registry/resolveRunModel";
 import { api } from "@/src/utils/api";
 import { ExperimentMetadataSection } from "./ExperimentMetadataSection";
@@ -59,6 +62,12 @@ export function ExperimentOverviewPanel({
     metadata,
     registryEntries.data ?? [],
   );
+  // The registry's view of the run's model: the entry the run named, with the parameters the run
+  // copied, which only a run that stored them has.
+  const registryMatch = registryEntries.data
+    ? registryMatchState(registryModel ? [registryModel] : [])
+    : undefined;
+  const runModelParams = parseRunModelParams(metadata);
   const pullRequestUrl = metadata["langfuse.pr_url"];
   const githubJobUrl = metadata["langfuse.github_job_url"];
   const safePullRequestUrl = isSafeHttpUrl(pullRequestUrl)
@@ -73,6 +82,11 @@ export function ExperimentOverviewPanel({
     delete additionalMetadata.model;
   }
   delete additionalMetadata.registry_model_id;
+  if (runModelParams) {
+    for (const key of Object.keys(additionalMetadata)) {
+      if (key.startsWith("model_params.")) delete additionalMetadata[key];
+    }
+  }
   if (safePullRequestUrl) delete additionalMetadata["langfuse.pr_url"];
   if (safeGithubJobUrl) delete additionalMetadata["langfuse.github_job_url"];
   const hasAdditionalMetadata = Object.keys(additionalMetadata).length > 0;
@@ -148,27 +162,34 @@ export function ExperimentOverviewPanel({
 
               {(provider || model) && (
                 <ExperimentOverviewField label="Model">
-                  <div>
-                    {registryModel ? (
-                      <Link
-                        href={`/project/${projectId}/models?search=${encodeURIComponent(registryModel.modelId)}`}
-                        className="text-primary hover:underline"
-                        title="View in the model registry"
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <div>
+                      {registryModel ? (
+                        <span>{registryModel.displayName}</span>
+                      ) : null}
+                      <span
+                        className={
+                          registryModel
+                            ? "text-muted-foreground ml-1"
+                            : undefined
+                        }
                       >
-                        {registryModel.displayName}
-                      </Link>
+                        {registryModel ? "(" : ""}
+                        {provider && model
+                          ? `${provider}/${model}`
+                          : provider || model}
+                        {registryModel ? ")" : ""}
+                      </span>
+                    </div>
+                    {provider && model ? (
+                      <RegistryModelInfo
+                        projectId={projectId}
+                        provider={provider}
+                        model={model}
+                        modelParams={runModelParams}
+                        match={registryMatch}
+                      />
                     ) : null}
-                    <span
-                      className={
-                        registryModel ? "text-muted-foreground ml-1" : undefined
-                      }
-                    >
-                      {registryModel ? "(" : ""}
-                      {provider && model
-                        ? `${provider}/${model}`
-                        : provider || model}
-                      {registryModel ? ")" : ""}
-                    </span>
                   </div>
                 </ExperimentOverviewField>
               )}

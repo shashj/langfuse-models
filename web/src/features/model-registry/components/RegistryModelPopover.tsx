@@ -10,15 +10,17 @@ import {
 import { getCapabilityState } from "@/src/features/model-registry/capabilityState";
 import { getConnectionProblem } from "@/src/features/model-registry/connectionProblem";
 import { describeParams } from "@/src/features/model-registry/paramDifferences";
-import type { RegistryLookupEntry } from "@/src/features/model-registry/hooks/useRegistryModelMatches";
-import type { RegistryMatch } from "@/src/features/model-registry/registryMatchState";
+import type {
+  RegistryMatch,
+  RegistryMatchEntry,
+} from "@/src/features/model-registry/registryMatchState";
 import {
   CAPABILITY_KEYS,
   CAPABILITY_LABELS,
 } from "@/src/features/model-registry/validation";
 import { api } from "@/src/utils/api";
 
-type Match = RegistryMatch<RegistryLookupEntry>;
+type Match = RegistryMatch<RegistryMatchEntry>;
 
 const CAPABILITY_STATE_TEXT = {
   supported: "Supported",
@@ -41,7 +43,7 @@ function RegistryModelDetails({
   entry,
 }: {
   projectId: string;
-  entry: RegistryLookupEntry;
+  entry: RegistryMatchEntry;
 }) {
   const model = api.modelRegistry.getById.useQuery(
     { projectId, id: entry.id },

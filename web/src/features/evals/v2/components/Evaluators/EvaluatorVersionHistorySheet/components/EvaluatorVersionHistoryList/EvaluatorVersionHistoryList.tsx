@@ -14,7 +14,7 @@ import {
   type EvaluatorDefinition,
 } from "../EvaluatorDefinitionView/EvaluatorDefinitionView";
 import type { JudgeModel } from "@/src/features/evals/v2/judgeModel";
-import { EvaluatorModelRegistryInfo } from "@/src/features/evals/v2/components/Evaluators/EvaluatorModelRegistryInfo/EvaluatorModelRegistryInfo";
+import { RegistryModelInfo } from "@/src/features/model-registry/components/RegistryModelInfo";
 import type { EvaluatorVersion } from "../../types";
 
 /**
@@ -30,7 +30,7 @@ function getModelInfo(
     return undefined;
   if (version.provider && version.model) {
     return (
-      <EvaluatorModelRegistryInfo
+      <RegistryModelInfo
         projectId={projectId}
         provider={version.provider}
         model={version.model}
@@ -42,7 +42,7 @@ function getModelInfo(
     return undefined;
   }
   return (
-    <EvaluatorModelRegistryInfo
+    <RegistryModelInfo
       projectId={projectId}
       provider={defaultModel.provider}
       model={defaultModel.model}

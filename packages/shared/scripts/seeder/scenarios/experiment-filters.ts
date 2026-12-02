@@ -15,12 +15,28 @@ import { countRows } from "./verify";
 const RUN_NAMES = ["Filter A", "Filter B", "Filter C"];
 // The model each run ran on, as the experiment form stores it. Run 1 can only be matched to a
 // registry entry by provider and model, run 2 also stores its registry id when that entry exists,
-// and run 3 uses a model no registry entry has.
-const RUN_MODELS = [
-  { provider: "openai", model: "gpt-4o-mini", storesRegistryId: false },
-  { provider: "openai", model: "gpt-4o", storesRegistryId: true },
+// and run 3 uses a model no registry entry has. Runs 1 and 2 also store the model parameters they
+// ran with, which the events table keeps one entry per path (`model_params.temperature`).
+const RUN_MODELS: ReadonlyArray<{
+  provider: string;
+  model: string;
+  storesRegistryId: boolean;
+  params?: Record<string, number>;
+}> = [
+  {
+    provider: "openai",
+    model: "gpt-4o-mini",
+    storesRegistryId: false,
+    params: { temperature: 0.2 },
+  },
+  {
+    provider: "openai",
+    model: "gpt-4o",
+    storesRegistryId: true,
+    params: { temperature: 0.9, max_tokens: 1024 },
+  },
   { provider: "acme", model: "house-model-v1", storesRegistryId: false },
-] as const;
+];
 const LEVELS = ["DEFAULT", "WARNING", "ERROR"] as const;
 const QUALITY = [0.2, 0.45, 0.65, 0.85, 0.95, null];
 const VERDICTS = ["pass", "review", "fail"];
@@ -28,7 +44,7 @@ const VERDICTS = ["pass", "review", "fail"];
 export const experimentFiltersScenario: ScenarioDefinition = {
   name: "experiment-filters",
   description:
-    "Three v4 experiments over 60 items, with shifted numeric, categorical and boolean scores, status and metadata, and the provider and model each ran on (one by registry id when its entry exists, one only by provider and model, one with an unregistered model). Filter C misses every sixth item; each run omits every sixth quality score.",
+    "Three v4 experiments over 60 items, with shifted numeric, categorical and boolean scores, status and metadata, and the provider, model and parameters each ran on (one by registry id when its entry exists, one only by provider and model, one with an unregistered model and no parameters). Filter C misses every sixth item; each run omits every sixth quality score.",
   supportsV4: true,
   flags: [
     {
@@ -102,14 +118,24 @@ export const experimentFiltersScenario: ScenarioDefinition = {
               entry.provider === run.provider && entry.modelId === run.model,
           )?.id
         : undefined;
+      const entries: Array<[string, string]> = [
+        ["model", run.model],
+        ["provider", run.provider],
+        ...(registryId
+          ? [["registry_model_id", registryId] as [string, string]]
+          : []),
+        ...Object.entries(run.params ?? {}).map(
+          ([key, value]): [string, string] => [
+            `model_params.${key}`,
+            JSON.stringify(value),
+          ],
+        ),
+      ];
       // Names stay sorted, like ClickHouse stores a metadata map.
+      entries.sort(([a], [b]) => Number(a > b) - Number(a < b));
       return {
-        names: [
-          "model",
-          "provider",
-          ...(registryId ? ["registry_model_id"] : []),
-        ],
-        values: [run.model, run.provider, ...(registryId ? [registryId] : [])],
+        names: entries.map(([name]) => name),
+        values: entries.map(([, value]) => value),
       };
     });
 

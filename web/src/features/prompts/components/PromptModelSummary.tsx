@@ -1,6 +1,11 @@
 import { ZodModelConfig } from "@langfuse/shared";
+import { PopoverTrigger } from "@/src/components/ui/popover";
+import { RegistryModelBadgeTrigger } from "@/src/features/model-registry/components/RegistryModelBadgeTrigger";
+import { RegistryModelPopover } from "@/src/features/model-registry/components/RegistryModelPopover";
+import { registryMatchState } from "@/src/features/model-registry/registryMatchState";
 import { getConnectionProblem } from "@/src/features/model-registry/connectionProblem";
 import { api } from "@/src/utils/api";
+import type { ReactNode } from "react";
 
 /** PromptModelSummary shows the registry model a prompt version runs on and its parameter overrides. */
 export function PromptModelSummary({
@@ -37,11 +42,28 @@ export function PromptModelSummary({
       ].filter(([, value]) => value !== undefined)
     : [];
 
+  // The prompt names the entry by id, so the match is that entry.
+  const match = registryMatchState([model.data]);
+
   return (
     <div className="flex flex-col gap-1">
       <SummaryRow
         label="Model"
         value={`${model.data.displayName} (${model.data.provider} · ${model.data.modelId})`}
+        trailing={
+          <RegistryModelPopover
+            projectId={projectId}
+            match={match}
+            modelName={model.data.modelId}
+          >
+            <PopoverTrigger asChild>
+              <RegistryModelBadgeTrigger
+                match={match}
+                modelName={model.data.modelId}
+              />
+            </PopoverTrigger>
+          </RegistryModelPopover>
+        }
       />
       {connectionProblem && (
         <SummaryRow
@@ -66,16 +88,19 @@ function SummaryRow({
   value,
   muted = false,
   warning = false,
+  trailing,
 }: {
   label: string;
   value: string;
   muted?: boolean;
   warning?: boolean;
+  trailing?: ReactNode;
 }) {
   return (
-    <div className="flex gap-2 text-sm">
+    <div className="flex items-center gap-2 text-sm">
       <span className="text-muted-foreground w-24 shrink-0">{label}</span>
       <span className={getToneClass({ muted, warning })}>{value}</span>
+      {trailing}
     </div>
   );
 }
