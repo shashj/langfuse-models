@@ -16,7 +16,6 @@ export function EvaluatorRegistryModelField({
   picked,
   onPick,
   disabled,
-  description = "Start from a model in your registry. Its connection and defaults fill the fields below, which you can still change.",
 }: {
   projectId: string;
   /** The provider and model the form holds now. */
@@ -26,8 +25,6 @@ export function EvaluatorRegistryModelField({
   picked: RegistryModelRow | null;
   onPick: (entry: RegistryModelRow | null) => void;
   disabled?: boolean;
-  /** The help text under the select, for a form whose fields are not below it. */
-  description?: string;
 }) {
   const pickedMatches =
     picked !== null && picked.provider === provider && picked.modelId === model;
@@ -51,7 +48,10 @@ export function EvaluatorRegistryModelField({
         requiredCapability="jsonMode"
         disabled={disabled}
       />
-      <p className="text-muted-foreground text-xs">{description}</p>
+      <p className="text-muted-foreground text-xs">
+        Start from a model in your registry. Its connection and defaults fill
+        the fields below, which you can still change.
+      </p>
     </div>
   );
 }

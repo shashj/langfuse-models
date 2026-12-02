@@ -13,6 +13,7 @@ import {
 import { resolveRegistryPricing } from "@/src/features/model-registry/server/registryPricing";
 import { getRegistryExperimentUsage } from "@/src/features/model-registry/server/registryExperimentUsage";
 import { getRegistryModelUsage } from "@/src/features/model-registry/server/registryModelUsage";
+import { syncRegistryFromConnections } from "@/src/features/model-registry/server/syncRegistryFromConnections";
 import {
   removeRegistryModel,
   saveRegistryModel,
@@ -111,7 +112,18 @@ export const modelRegistryRouter = createTRPCRouter({
           : {}),
       };
 
-      const [rows, totalCount, runnable] = await Promise.all([
+      const runnable = await getRunnableModelKeys({
+        type: "project",
+        projectId: input.projectId,
+        organizationId: ctx.session.orgId,
+      });
+      // Models the connections offer get their registry entry before the list is read.
+      await syncRegistryFromConnections({
+        prisma: ctx.prisma,
+        projectId: input.projectId,
+        connections: runnable.connections,
+      });
+      const [rows, totalCount] = await Promise.all([
         ctx.prisma.registryModel.findMany({
           where,
           include: registryModelInclude,
@@ -120,11 +132,6 @@ export const modelRegistryRouter = createTRPCRouter({
           take: input.limit,
         }),
         ctx.prisma.registryModel.count({ where }),
-        getRunnableModelKeys({
-          type: "project",
-          projectId: input.projectId,
-          organizationId: ctx.session.orgId,
-        }),
       ]);
 
       const pricing = input.includePricing
@@ -174,6 +181,49 @@ export const modelRegistryRouter = createTRPCRouter({
         getConnectionStatus(runnable, row),
         pricing.get(row.id) ?? null,
       );
+    }),
+
+  /**
+   * The registry entry for a model a connection offers, or null when none does. A model that a
+   * connection offers always has one: it is added here if it is missing, so a picker can take
+   * the entry's defaults the moment a model is chosen.
+   */
+  resolve: protectedProjectProcedure
+    .input(
+      z.object({
+        projectId: z.string(),
+        provider: z.string(),
+        modelId: z.string(),
+      }),
+    )
+    .query(async ({ input, ctx }) => {
+      throwIfCannotReadRegistry({
+        session: ctx.session,
+        projectId: input.projectId,
+      });
+
+      const runnable = await getRunnableModelKeys({
+        type: "project",
+        projectId: input.projectId,
+        organizationId: ctx.session.orgId,
+      });
+      await syncRegistryFromConnections({
+        prisma: ctx.prisma,
+        projectId: input.projectId,
+        connections: runnable.connections,
+        force: true,
+      });
+      const row = await ctx.prisma.registryModel.findFirst({
+        where: {
+          projectId: input.projectId,
+          provider: input.provider,
+          modelId: input.modelId,
+        },
+        include: registryModelInclude,
+      });
+      return row
+        ? toRegistryModelRow(row, getConnectionStatus(runnable, row), undefined)
+        : null;
     }),
 
   upsert: protectedProjectProcedure

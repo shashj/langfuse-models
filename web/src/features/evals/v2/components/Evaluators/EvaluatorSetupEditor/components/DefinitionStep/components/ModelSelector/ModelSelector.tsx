@@ -17,10 +17,9 @@ import {
 import type { EvaluatorSetupStore } from "@/src/features/evals/v2/store/evaluatorSetupStore/evaluatorSetupStore";
 import { useEvalOnboardingAnalytics } from "@/src/features/evals/v2/contexts/EvalOnboardingAnalyticsProvider";
 import { registryEntryToJudgeSelection } from "@/src/features/evals/v2/fns/evaluators/registryEntryToJudgeSelection";
-import { EvaluatorRegistryModelField } from "@/src/features/model-registry/components/EvaluatorRegistryModelField";
 import { RegistryParamDifferences } from "@/src/features/model-registry/components/RegistryParamDifferences";
 import { useRegistryParamDifferences } from "@/src/features/model-registry/hooks/useRegistryParamDifferences";
-import type { RegistryModelRow } from "@/src/features/model-registry/validation";
+import { api } from "@/src/utils/api";
 
 export function ModelSelector({
   projectId,
@@ -44,8 +43,7 @@ export function ModelSelector({
   onSetProjectDefault: (model: ProjectDefaultModelConfig) => void;
 }) {
   const [configurationOpen, setConfigurationOpen] = useState(false);
-  const [pickedRegistryModel, setPickedRegistryModel] =
-    useState<RegistryModelRow | null>(null);
+  const utils = api.useUtils();
   const onboardingAnalytics = useEvalOnboardingAnalytics();
   const trackModelChange = (modelMode: "default" | "custom") => {
     onboardingAnalytics?.track("eval:onboarding_model_changed", { modelMode });
@@ -53,6 +51,22 @@ export function ModelSelector({
       stepName: "model_selected",
       modelMode,
     });
+  };
+  // A newly chosen model starts from its registry entry's default parameters. The registry has
+  // an entry for every model a connection offers, so there is nothing else to pick.
+  const applyRegistryDefaults = async (model: JudgeModel) => {
+    const entry = await utils.modelRegistry.resolve
+      .fetch({ projectId, provider: model.provider, modelId: model.model })
+      .catch(() => null);
+    if (!entry) return;
+    const current = store.getState().selectedModel;
+    if (current?.provider !== model.provider || current.model !== model.model) {
+      return;
+    }
+    const selection = registryEntryToJudgeSelection(entry);
+    store
+      .getState()
+      .actions.configureModel(selection.model, selection.modelParams);
   };
   const state = useStore(
     store,
@@ -116,8 +130,12 @@ export function ModelSelector({
           if (hasChanged) trackModelChange(mode);
         }}
         onSelectCustom={(model) => {
+          const changed =
+            state.selectedModel?.provider !== model.provider ||
+            state.selectedModel.model !== model.model;
           state.actions.selectModel(model);
           trackModelChange("custom");
+          if (changed) applyRegistryDefaults(model);
         }}
         onConfigureProviders={onConfigureProviders}
         onConfigureModel={() => setConfigurationOpen(true)}
@@ -140,21 +158,6 @@ export function ModelSelector({
           />
         </PopoverTrigger>
       </JudgeModelPicker>
-      <EvaluatorRegistryModelField
-        projectId={projectId}
-        provider={state.selectedModel?.provider ?? ""}
-        model={state.selectedModel?.model ?? ""}
-        picked={pickedRegistryModel}
-        onPick={(entry) => {
-          setPickedRegistryModel(entry);
-          // "Other model" leaves the selection as it is.
-          if (!entry) return;
-          const selection = registryEntryToJudgeSelection(entry);
-          state.actions.configureModel(selection.model, selection.modelParams);
-          trackModelChange("custom");
-        }}
-        description="Picks the model and its default parameters. The evaluator keeps a copy, so later edits to the registry entry do not change it."
-      />
       {paramDifferences && state.selectedModel ? (
         <RegistryParamDifferences
           displayName={paramDifferences.displayName}
