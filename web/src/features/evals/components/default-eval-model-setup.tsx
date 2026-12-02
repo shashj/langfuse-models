@@ -20,7 +20,7 @@ import {
 } from "@/src/components/ui/dialog";
 import { getFinalModelParams } from "@/src/utils/getFinalModelParams";
 import { Pencil } from "@langfuse/icons";
-import { EvaluatorRegistryModelField } from "@/src/features/model-registry/components/EvaluatorRegistryModelField";
+import { useRegistryDefaultsOnModelChange } from "@/src/features/model-registry/hooks/useRegistryDefaultsOnModelChange";
 import { useRegistryPresetModel } from "@/src/features/model-registry/hooks/useRegistryPresetModel";
 import { ConfirmationDialogController } from "@/src/components/design-system/ConfirmationDialogController/ConfirmationDialogController";
 
@@ -59,6 +59,13 @@ function useDefaultEvalModelSetup({
   } = useModelParams(undefined, {
     promptConfigModel: registryPreset.presetModel,
   });
+  const withRegistryDefaults = useRegistryDefaultsOnModelChange({
+    projectId,
+    provider: modelParams.provider.value,
+    model: modelParams.model.value,
+    providerModelCombinations,
+    onEntry: registryPreset.pick,
+  });
 
   const { selectedModel, isDefaultModelLoading } = useEvaluationModel(
     projectId,
@@ -90,8 +97,6 @@ function useDefaultEvalModelSetup({
   };
 
   return {
-    projectId,
-    registryPreset,
     availableModels,
     availableProviders,
     executeUpsertMutation,
@@ -104,7 +109,7 @@ function useDefaultEvalModelSetup({
     selectedModel,
     setModelParamEnabled,
     setFormError,
-    updateModelParamValue,
+    updateModelParamValue: withRegistryDefaults(updateModelParamValue),
   };
 }
 
@@ -117,14 +122,6 @@ function DefaultEvalModelFields({
 }) {
   return (
     <>
-      <EvaluatorRegistryModelField
-        projectId={setup.projectId}
-        provider={setup.modelParams.provider.value}
-        model={setup.modelParams.model.value}
-        picked={setup.registryPreset.picked}
-        onPick={setup.registryPreset.pick}
-        disabled={!setup.hasWriteAccess}
-      />
       <ModelParameters
         customHeader={<p className="leading-none font-bold">LLM connection</p>}
         modelParams={setup.modelParams}
