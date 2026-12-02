@@ -282,6 +282,31 @@ describe("llmApiKey.all RPC", () => {
     expect(decrypt(updatedConnection.secretKey)).toBe("rotated-secret");
   });
 
+  it("should add a registry entry for each model a new connection offers", async () => {
+    const provider = `registry-sync-${randomUUID()}`;
+
+    await new LlmConnectionService().create({
+      owner: { type: "project", projectId, organizationId: orgId },
+      input: {
+        provider,
+        adapter: LLMAdapter.OpenAI,
+        secretKey: "registry-sync-secret",
+        withDefaultModels: false,
+        customModels: ["model-a", "model-b"],
+      },
+      actor: { userId: session.user!.id, orgId, projectId },
+    });
+
+    const entries = await prisma.registryModel.findMany({
+      where: { projectId, provider },
+      orderBy: { modelId: "asc" },
+    });
+    expect(entries.map((entry) => entry.modelId)).toEqual([
+      "model-a",
+      "model-b",
+    ]);
+  });
+
   it("should create a Bedrock llm api key with a Bedrock API key", async () => {
     const secret = "bedrock-api-key-1234";
 
