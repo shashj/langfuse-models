@@ -73,6 +73,90 @@ describe("missingConnectionModels kinds", () => {
   });
 });
 
+describe("missingConnectionModels decision models", () => {
+  it("adds a decision model a connection serves although it does not list it, as decision only", () => {
+    expect(
+      missingConnectionModels(
+        [
+          {
+            provider: "google",
+            adapter: "google-ai-studio",
+            availableModels: ["gemini-2.5-flash"],
+            decisionModels: ["gemini-decision-1"],
+          },
+          {
+            provider: "openai",
+            adapter: "openai",
+            availableModels: ["gpt-6-luna"],
+            decisionModels: ["gpt-6-luna"],
+          },
+        ],
+        [],
+      ),
+    ).toEqual([
+      { provider: "google", modelId: "gemini-2.5-flash", kinds: ["chat"] },
+      { provider: "google", modelId: "gemini-decision-1", kinds: ["decision"] },
+      {
+        provider: "openai",
+        modelId: "gpt-6-luna",
+        kinds: ["chat", "decision"],
+      },
+    ]);
+  });
+});
+
+describe("missingConnectionModels embedding models", () => {
+  it("adds the default embedding models of a connection that offers its default models, as embedding", () => {
+    expect(
+      missingConnectionModels(
+        [
+          {
+            provider: "openai",
+            adapter: "openai",
+            withDefaultModels: true,
+            baseURL: null,
+            availableModels: ["gpt-4o"],
+          },
+          {
+            provider: "compatible",
+            adapter: "openai",
+            withDefaultModels: true,
+            baseURL: "https://routellm.abacus.ai/v1",
+            availableModels: ["gpt-4o"],
+          },
+          {
+            provider: "custom-only",
+            adapter: "openai",
+            withDefaultModels: false,
+            baseURL: null,
+            availableModels: ["my-embed"],
+          },
+        ],
+        [],
+      ),
+    ).toEqual([
+      { provider: "openai", modelId: "gpt-4o", kinds: ["chat"] },
+      {
+        provider: "openai",
+        modelId: "text-embedding-3-small",
+        kinds: ["embedding"],
+      },
+      {
+        provider: "openai",
+        modelId: "text-embedding-3-large",
+        kinds: ["embedding"],
+      },
+      {
+        provider: "openai",
+        modelId: "text-embedding-ada-002",
+        kinds: ["embedding"],
+      },
+      { provider: "compatible", modelId: "gpt-4o", kinds: ["chat"] },
+      { provider: "custom-only", modelId: "my-embed", kinds: ["embedding"] },
+    ]);
+  });
+});
+
 describe("kindCorrections", () => {
   const created = new Date("2026-12-02T10:00:00.000Z");
   const row = (modelId: string, kinds: string[], editedAfterMs = 0) => ({

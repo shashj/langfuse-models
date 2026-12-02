@@ -33,7 +33,7 @@ const KINDS_DESCRIPTION =
   "What the model serves. One model can serve several kinds: a text-adapter decision model also chats. Pickers list only the models of the kind they need.";
 const ALL_KINDS = "all";
 const USAGE_DESCRIPTION =
-  "Generations in the selected time range that match this model's pricing definition. A model that no definition matches has no usage here: add one under Settings, Models.";
+  "Generations and embeddings in the selected time range that match this model's pricing definition. A model that no definition matches has no usage here: add one under Settings, Models.";
 const CONNECTION_LABELS: Record<RegistryConnectionStatus, string | undefined> =
   {
     available: "Connected",

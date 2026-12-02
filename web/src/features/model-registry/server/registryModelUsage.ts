@@ -27,7 +27,7 @@ const UsageQueryResult = z.array(
 );
 
 /**
- * Where generations are read from. Langfuse v4 writes them only to the events tables, so a v4
+ * Where generations and embeddings are read from. Langfuse v4 writes them only to the events tables, so a v4
  * user must read `events_core`. The legacy `observations` table stays empty for that data.
  */
 export type RegistryUsageSource = "events" | "observations";
@@ -41,7 +41,7 @@ const USAGE_QUERY: Record<RegistryUsageSource, string> = {
         uniqExact(id) AS generations
       FROM observations
       WHERE project_id = {projectId: String}
-        AND type = 'GENERATION'
+        AND type IN ('GENERATION', 'EMBEDDING')
         AND start_time >= {from: DateTime64(3)}
         AND start_time <= {to: DateTime64(3)}
         AND internal_model_id IN ({pricingModelIds: Array(String)})
@@ -55,7 +55,7 @@ const USAGE_QUERY: Record<RegistryUsageSource, string> = {
         uniqExact(span_id) AS generations
       FROM events_core
       WHERE project_id = {projectId: String}
-        AND type = 'GENERATION'
+        AND type IN ('GENERATION', 'EMBEDDING')
         AND start_time >= {from: DateTime64(3)}
         AND start_time <= {to: DateTime64(3)}
         AND model_id IN ({pricingModelIds: Array(String)})

@@ -13,7 +13,9 @@ import { env } from "@/src/env.mjs";
 import { type JudgeModel } from "@/src/features/evals/v2/judgeModel";
 import { useHasProjectAccess } from "@/src/features/rbac/utils/checkProjectAccess";
 import { api } from "@/src/utils/api";
+import { TopicModelRegistryBadge } from "./TopicModelRegistryBadge";
 import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
+import { onlyRegistryModels } from "@/src/features/model-registry/registryJudgeModels";
 import { useTopicsCapture } from "./useTopicsCapture";
 import { type ConfigureTopicsSettingsInput } from "./useTopicSettings";
 import { TopicCostEstimate } from "./TopicCostEstimate";
@@ -28,7 +30,6 @@ import {
   initialTopicSetupDraft,
   resolveTopicModelSlot,
   topicConnectionCaption,
-  onlyRegistryModels,
   topicProviderGroups,
   topicSetupMapName,
   type TopicSetupConnection,
@@ -114,6 +115,10 @@ function TopicSetupSession({
   // Summaries and clustering run on chat models, which the registry lists. Embedding models are
   // not in it, so that slot keeps the connections' models.
   const { models: registryModels } = useRegistryJudgeModels(projectId, "chat");
+  const { models: embeddingRegistryModels } = useRegistryJudgeModels(
+    projectId,
+    "embedding",
+  );
   const canAddConnection = useHasProjectAccess({
     projectId,
     scope: "llmApiKeys:create",
@@ -365,10 +370,17 @@ function TopicSetupSession({
         registryModels?.providerGroups ?? null,
         settings.stored.summary,
       )}
-      embeddingProviderGroups={topicProviderGroups(
-        connections,
-        "embedding",
+      embeddingProviderGroups={onlyRegistryModels(
+        topicProviderGroups(
+          connections,
+          "embedding",
+          settings.stored.embedding,
+        ),
+        embeddingRegistryModels?.providerGroups ?? null,
         settings.stored.embedding,
+      )}
+      renderModelInfo={(model) => (
+        <TopicModelRegistryBadge projectId={projectId} model={model} />
       )}
       connectionCaption={topicConnectionCaption(connections)}
       hasConnection={connections.length > 0}

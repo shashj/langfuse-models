@@ -18,6 +18,8 @@ import {
   preferredDecisionModel,
 } from "@/src/features/evals/v2/fns/evaluators/preferredDecisionModel";
 import type { EvaluatorSetupStore } from "@/src/features/evals/v2/store/evaluatorSetupStore/evaluatorSetupStore";
+import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
+import { onlyRegistryModels } from "@/src/features/model-registry/registryJudgeModels";
 import { api } from "@/src/utils/api";
 
 /**
@@ -41,8 +43,20 @@ export function DecisionModelSelector({
     includeDecisionModels: true,
   });
 
+  // The registry decides which decision models are offered; the allowlist still decides which
+  // ones a connection can run. Without registry access the allowlist alone is the list.
+  const { models: registryModels } = useRegistryJudgeModels(
+    projectId,
+    "decision",
+  );
+  const registryGroups = registryModels?.providerGroups ?? null;
   const rows = connections.data?.data ?? [];
-  const modelsByProvider = decisionModelsByProvider(rows);
+  const modelsByProvider = new Map(
+    onlyRegistryModels(
+      Array.from(decisionModelsByProvider(rows)),
+      registryGroups,
+    ),
+  );
 
   const selectedConnection = rows.find(
     (connection) => connection.provider === selectedModel?.provider,
@@ -77,7 +91,8 @@ export function DecisionModelSelector({
         `Connection "${selectedConnection.provider}" is not a decision-model connection. Use ${DECISION_MODEL_CONNECTIONS_HINT}.`)
       : null;
   // Shown until the user picks a model. The store stays untouched.
-  const displayedModel = selectedModel ?? preferredDecisionModel(rows);
+  const displayedModel =
+    selectedModel ?? preferredDecisionModel(rows, registryGroups);
 
   if (
     connections.isSuccess &&

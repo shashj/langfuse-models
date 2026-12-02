@@ -5,8 +5,8 @@ import {
   defaultTopicMapName,
   followsTopicRecommendations,
   initialTopicSetupDraft,
+  registryEmbeddingDimensions,
   isRecommendedTopicModel,
-  onlyRegistryModels,
   pickRecommendedTopicModel,
   setupWaitMinutes,
   topicConnectionCaption,
@@ -271,22 +271,17 @@ it("names the connection when the project has one provider", () => {
   expect(topicConnectionCaption([])).toBe("No AI connection");
 });
 
-it("offers only the models the registry lists, and keeps the saved one", () => {
-  const groups: Array<[string, string[]]> = [
-    ["openai", ["gpt-4o", "gpt-4o-mini", "retired-model"]],
-    ["other", ["x"]],
-  ];
-  const registry: Array<[string, string[]]> = [["openai", ["gpt-4o"]]];
-
-  expect(onlyRegistryModels(groups, registry)).toEqual([
-    ["openai", ["gpt-4o"]],
-  ]);
-  expect(
-    onlyRegistryModels(groups, registry, {
-      provider: "openai",
-      model: "retired-model",
-    }),
-  ).toEqual([["openai", ["gpt-4o", "retired-model"]]]);
-  // Without a registry list, such as while it loads, the connections' models stay.
-  expect(onlyRegistryModels(groups, null)).toBe(groups);
+it("takes an embedding model's dimensions from its registry entry, within what Topics allows", () => {
+  expect(registryEmbeddingDimensions({ embedding: { dimensions: 1536 } })).toBe(
+    1536,
+  );
+  // A model's full vector can be longer than Topics stores; the model can be asked for fewer.
+  expect(registryEmbeddingDimensions({ embedding: { dimensions: 3072 } })).toBe(
+    2048,
+  );
+  expect(registryEmbeddingDimensions({ embedding: { dimensions: 32 } })).toBe(
+    64,
+  );
+  expect(registryEmbeddingDimensions({})).toBeUndefined();
+  expect(registryEmbeddingDimensions(null)).toBeUndefined();
 });

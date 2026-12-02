@@ -320,7 +320,12 @@ describe("model registry tRPC router", () => {
     await expect(
       caller.modelRegistry.listRunnable({ projectId, kind: "chat" }),
     ).resolves.toEqual([
-      { provider: "my-openai", modelId: "listed", displayName: "Listed" },
+      {
+        provider: "my-openai",
+        modelId: "listed",
+        displayName: "Listed",
+        details: null,
+      },
     ]);
   });
 
@@ -525,6 +530,125 @@ describe("model registry tRPC router", () => {
       ).kinds;
     await expect(kindsOf("gpt-6-luna")).resolves.toEqual(["chat", "decision"]);
     await expect(kindsOf("edited-embed")).resolves.toEqual(["chat"]);
+  });
+
+  it("lists the decision models a connection serves, including those of a decision-only adapter", async () => {
+    const { projectId, caller } = await createCaller();
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-jev",
+        adapter: "typesafe",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: ["jev-test"],
+        withDefaultModels: false,
+      },
+    });
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-google",
+        adapter: "google-ai-studio",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: [],
+        withDefaultModels: true,
+      },
+    });
+
+    const decision = await caller.modelRegistry.listRunnable({
+      projectId,
+      kind: "decision",
+    });
+    const chat = await caller.modelRegistry.listRunnable({
+      projectId,
+      kind: "chat",
+    });
+    const names = (rows: Array<{ provider: string; modelId: string }>) =>
+      rows.map((row) => `${row.provider}/${row.modelId}`);
+
+    // A decision-only adapter's models are decision models and never chat models. A text
+    // adapter's decision model that its normal list does not hold is decision only too.
+    expect(names(decision)).toEqual(
+      expect.arrayContaining([
+        "my-jev/jev-test",
+        "my-google/gemini-decision-1",
+      ]),
+    );
+    expect(names(chat)).not.toContain("my-jev/jev-test");
+    expect(names(chat)).not.toContain("my-google/gemini-decision-1");
+    expect(chat.length).toBeGreaterThan(0);
+  });
+
+  it("lists the default embedding models of a connection, with the details an entry sets", async () => {
+    const { projectId, caller } = await createCaller();
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-openai",
+        adapter: "openai",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: [],
+        withDefaultModels: true,
+      },
+    });
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-compatible",
+        adapter: "openai",
+        baseURL: "https://compatible.example.com/v1",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: [],
+        withDefaultModels: true,
+      },
+    });
+    await caller.modelRegistry.upsert({
+      projectId,
+      provider: "my-openai",
+      modelId: "text-embedding-3-small",
+      displayName: "Small embeddings",
+      kinds: ["embedding"],
+      details: { embedding: { dimensions: 1536 } },
+    });
+
+    const embedding = await caller.modelRegistry.listRunnable({
+      projectId,
+      kind: "embedding",
+    });
+    expect(
+      embedding.map(({ provider, modelId, details }) => ({
+        provider,
+        modelId,
+        details,
+      })),
+    ).toEqual([
+      // Ordered by display name, and the entry that was edited has its own.
+      {
+        provider: "my-openai",
+        modelId: "text-embedding-3-small",
+        details: { embedding: { dimensions: 1536 } },
+      },
+      {
+        provider: "my-openai",
+        modelId: "text-embedding-3-large",
+        details: null,
+      },
+      {
+        provider: "my-openai",
+        modelId: "text-embedding-ada-002",
+        details: null,
+      },
+    ]);
+    // A compatible host names its own models, and the chat list never holds an embedding model.
+    const chat = await caller.modelRegistry.listRunnable({
+      projectId,
+      kind: "chat",
+    });
+    expect(chat.some((row) => /embedding/.test(row.modelId))).toBe(false);
   });
 
   it("lets a project member read the registry but not change it", async () => {
@@ -933,6 +1057,54 @@ describe("model registry tRPC router", () => {
 
     expect(fromEvents[entry.id].generationsInWindow).toBe(2);
     expect(fromObservations[entry.id].generationsInWindow).toBe(1);
+  });
+
+  it("counts the embeddings of a model as its usage, and not other observations", async () => {
+    const v4 = await createCaller({ v4BetaEnabled: true });
+    const projectId = v4.projectId;
+    const pricing = await prisma.model.create({
+      data: {
+        scope: "PROJECT",
+        projectId,
+        modelName: `pricing-${randomUUID()}`,
+        matchPattern: "x",
+      },
+    });
+    const entry = await v4.caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        kinds: ["embedding"],
+        pricingModelId: pricing.id,
+      }),
+    );
+
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    await createEventsCh([
+      createEvent({
+        project_id: projectId,
+        model_id: pricing.id,
+        type: "EMBEDDING",
+        start_time: now - day,
+      }),
+      createEvent({
+        project_id: projectId,
+        model_id: pricing.id,
+        type: "EMBEDDING",
+        start_time: now - 2 * day,
+      }),
+      createEvent({
+        project_id: projectId,
+        model_id: pricing.id,
+        type: "SPAN",
+        start_time: now - day,
+      }),
+    ]);
+
+    const usage = await v4.caller.modelRegistry.usage({
+      ...lastDays(30),
+      projectId,
+    });
+    expect(usage[entry.id].generationsInWindow).toBe(2);
   });
 
   describe("experimentUsage", () => {

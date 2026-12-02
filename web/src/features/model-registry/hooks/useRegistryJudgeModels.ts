@@ -4,6 +4,7 @@ import type { ModelKind } from "@/src/features/model-registry/modelKinds";
 
 import {
   groupRegistryJudgeModels,
+  judgeModelDetails,
   judgeModelLabelKey,
 } from "@/src/features/model-registry/registryJudgeModels";
 import { useHasProjectAccess } from "@/src/features/rbac/utils/checkProjectAccess";
@@ -31,13 +32,14 @@ export function useRegistryJudgeModels(projectId: string, kind: ModelKind) {
   );
   const models = useMemo(() => {
     if (!query.data) return null;
-    const { providerGroups, modelLabels } = groupRegistryJudgeModels(
-      query.data,
-    );
+    const { providerGroups, modelLabels, modelDetails } =
+      groupRegistryJudgeModels(query.data);
     return {
       providerGroups,
       modelLabel: (provider: string, model: string) =>
         modelLabels[judgeModelLabelKey(provider, model)] ?? model,
+      modelDetails: (provider: string, model: string) =>
+        judgeModelDetails(modelDetails, provider, model),
     };
   }, [query.data]);
   return { models, isPending: enabled && query.isPending };
