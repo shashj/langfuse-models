@@ -18,12 +18,14 @@ const show = (value: unknown) => {
 /**
  * The parameters that a copy and a registry entry's defaults set differently, with both values.
  * A copy differing is not necessarily stale (its parameters may have been tuned on purpose), so
- * this only reports the difference.
+ * this only reports the difference. An entry that sets no parameters (every entry the registry
+ * adds for a connection's model starts that way) has nothing to differ from.
  */
 export function paramDifferences(
   own: ModelConfig | null | undefined,
   registry: ModelConfig | null | undefined,
 ): Array<{ label: string; own: string; registry: string }> {
+  if (!registry || Object.keys(registry).length === 0) return [];
   return PARAMS.filter(({ key }) => !isEqual(own?.[key], registry?.[key])).map(
     ({ key, label }) => ({
       label,

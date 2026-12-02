@@ -14,6 +14,14 @@ describe("paramDifferences", () => {
     expect(paramDifferences({}, null)).toEqual([]);
   });
 
+  it("has nothing to compare with when the registry entry sets no parameters", () => {
+    expect(paramDifferences({ temperature: 0.7 }, null)).toEqual([]);
+    expect(paramDifferences({ temperature: 0.7 }, undefined)).toEqual([]);
+    expect(paramDifferences({ temperature: 0.7, max_tokens: 512 }, {})).toEqual(
+      [],
+    );
+  });
+
   it("names each parameter that differs, with both values", () => {
     expect(
       paramDifferences(
