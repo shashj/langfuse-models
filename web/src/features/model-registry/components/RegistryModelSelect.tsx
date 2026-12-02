@@ -42,6 +42,8 @@ export function RegistryModelSelect({
     {
       projectId,
       searchString: query,
+      // A prompt and an experiment run on chat models.
+      kind: "chat",
       page: 0,
       limit: 100,
       includePricing: false,

@@ -1,7 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import type { z } from "zod";
 
-import { LangfuseConflictError, LangfuseNotFoundError } from "@langfuse/shared";
+import {
+  InvalidRequestError,
+  LangfuseConflictError,
+  LangfuseNotFoundError,
+} from "@langfuse/shared";
 import {
   Prisma,
   type PrismaClient,
@@ -12,6 +16,11 @@ import {
   redis,
   visibleModelsWhere,
 } from "@langfuse/shared/src/server";
+import {
+  inferModelKinds,
+  parseModelKinds,
+  validateRegistryModelFields,
+} from "@/src/features/model-registry/modelKinds";
 import type { UpsertRegistryModelSchema } from "@/src/features/model-registry/validation";
 
 /** The writable fields of a registry model. */
@@ -47,29 +56,51 @@ export async function saveRegistryModel(params: {
     }
   }
 
-  const data = {
-    provider: fields.provider,
-    modelId: fields.modelId,
-    displayName: fields.displayName,
-    description: fields.description ?? null,
-    status: fields.status,
-    contextWindow: fields.contextWindow ?? null,
-    maxOutputTokens: fields.maxOutputTokens ?? null,
-    capabilities: fields.capabilities,
-    defaultParams: fields.defaultParams ?? Prisma.DbNull,
-    pricingModelId: pricingModelId ?? null,
-  };
-
   try {
     const existing = id
       ? await prisma.registryModel.findFirst({
           where: { id, projectId },
-          select: { provider: true, modelId: true, defaultParams: true },
+          select: {
+            provider: true,
+            modelId: true,
+            defaultParams: true,
+            kinds: true,
+          },
         })
       : null;
     if (id && !existing) {
       throw new LangfuseNotFoundError("Registry model not found");
     }
+
+    const kinds =
+      fields.kinds ??
+      (existing
+        ? parseModelKinds(existing.kinds)
+        : inferModelKinds({ modelId: fields.modelId }));
+    const invalid = validateRegistryModelFields({
+      kinds,
+      contextWindow: fields.contextWindow,
+      maxOutputTokens: fields.maxOutputTokens,
+      capabilities: fields.capabilities,
+      defaultParams: fields.defaultParams,
+      details: fields.details,
+    });
+    if (invalid) throw new InvalidRequestError(invalid);
+
+    const data = {
+      provider: fields.provider,
+      modelId: fields.modelId,
+      displayName: fields.displayName,
+      description: fields.description ?? null,
+      status: fields.status,
+      kinds,
+      details: fields.details ?? Prisma.DbNull,
+      contextWindow: fields.contextWindow ?? null,
+      maxOutputTokens: fields.maxOutputTokens ?? null,
+      capabilities: fields.capabilities,
+      defaultParams: fields.defaultParams ?? Prisma.DbNull,
+      pricingModelId: pricingModelId ?? null,
+    };
 
     const model = id
       ? await prisma.registryModel.update({ where: { id }, data })
@@ -80,8 +111,8 @@ export async function saveRegistryModel(params: {
     // epoch covers the whole project, so an unrelated edit would otherwise drop every prompt.
     if (
       existing &&
-      (existing.provider !== data.provider ||
-        existing.modelId !== data.modelId ||
+      (existing.provider !== fields.provider ||
+        existing.modelId !== fields.modelId ||
         !isDeepStrictEqual(
           asStoredJson(existing.defaultParams),
           asStoredJson(fields.defaultParams),

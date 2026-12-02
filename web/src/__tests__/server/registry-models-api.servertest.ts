@@ -5,6 +5,8 @@ import { randomUUID } from "crypto";
 import { prisma } from "@langfuse/shared/src/db";
 import { createOrgProjectAndApiKey } from "@langfuse/shared/src/server";
 import { disconnectQueues } from "@/src/__tests__/test-utils";
+import { createPrompt } from "@/src/features/prompts/server/actions/createPrompt";
+import { PromptType } from "@langfuse/shared";
 import registryModelsRoute from "@/src/pages/api/public/registry-models";
 import registryModelRoute from "@/src/pages/api/public/registry-models/[registryModelId]";
 
@@ -113,6 +115,77 @@ describe("public registry models API", () => {
       registryModelId,
     });
     expect(gone.status).toBe(404);
+  });
+
+  it("returns kinds and details, infers kinds on create, and keeps them on replace", async () => {
+    const { auth } = await createOrgProjectAndApiKey();
+
+    const luna = await call(registryModelsRoute, {
+      method: "POST",
+      auth,
+      body: modelBody({ modelId: "gpt-6-luna" }),
+    });
+    expect(luna.status).toBe(201);
+    expect(luna.json.kinds).toEqual(["chat", "decision"]);
+    expect(luna.json.details).toBeNull();
+
+    const embedding = await call(registryModelsRoute, {
+      method: "POST",
+      auth,
+      body: modelBody({
+        kinds: ["embedding"],
+        details: { embedding: { dimensions: 1536 } },
+      }),
+    });
+    expect(embedding.status).toBe(201);
+    expect(embedding.json.kinds).toEqual(["embedding"]);
+    expect(embedding.json.details).toEqual({ embedding: { dimensions: 1536 } });
+
+    // Replacing without kinds keeps them; details left out are cleared like the other fields.
+    const replaced = await call(registryModelRoute, {
+      method: "PUT",
+      auth,
+      registryModelId: embedding.json.id as string,
+      body: modelBody({
+        modelId: embedding.json.modelId,
+        displayName: "Renamed",
+      }),
+    });
+    expect(replaced.status).toBe(200);
+    expect(replaced.json.kinds).toEqual(["embedding"]);
+    expect(replaced.json.details).toBeNull();
+  });
+
+  it("rejects chat fields on a model that is not a chat model", async () => {
+    const { auth } = await createOrgProjectAndApiKey();
+    const res = await call(registryModelsRoute, {
+      method: "POST",
+      auth,
+      body: modelBody({ kinds: ["embedding"], contextWindow: 8192 }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("refuses a prompt that names a model that is not a chat model", async () => {
+    const { projectId, auth } = await createOrgProjectAndApiKey();
+    const created = await call(registryModelsRoute, {
+      method: "POST",
+      auth,
+      body: modelBody({ kinds: ["embedding"] }),
+    });
+    await expect(
+      createPrompt({
+        projectId,
+        name: `embedding-prompt-${randomUUID()}`,
+        prompt: "Hello",
+        type: PromptType.Text,
+        labels: [],
+        config: {},
+        createdBy: "test",
+        registryModelId: created.json.id as string,
+        prisma,
+      }),
+    ).rejects.toThrow(/only a chat model/i);
   });
 
   it("rejects a field it does not know and a duplicate model", async () => {

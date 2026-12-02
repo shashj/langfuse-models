@@ -1,24 +1,81 @@
-/**
- * The provider and model pairs that connections offer and the registry does not have yet, each
- * once, in the order the connections list them.
- */
-export function missingConnectionModels(
-  connections: ReadonlyArray<{
-    provider: string;
-    availableModels: readonly string[];
-  }>,
-  existing: ReadonlyArray<{ provider: string; modelId: string }>,
-): Array<{ provider: string; modelId: string }> {
-  const key = (provider: string, modelId: string) => `${provider}::${modelId}`;
-  const seen = new Set(existing.map((e) => key(e.provider, e.modelId)));
-  const missing: Array<{ provider: string; modelId: string }> = [];
+import {
+  inferModelKinds,
+  type ModelKind,
+} from "@/src/features/model-registry/modelKinds";
+
+type OfferingConnection = {
+  provider: string;
+  /** Known for a connection; tells a decision-only adapter's models from chat models. */
+  adapter?: string;
+  availableModels: readonly string[];
+};
+
+type OfferedModel = { provider: string; modelId: string; kinds: ModelKind[] };
+
+/** Models closer than this to their creation have not been edited since. */
+const UNEDITED_WITHIN_MS = 1000;
+
+const key = (provider: string, modelId: string) => `${provider}::${modelId}`;
+
+/** Each model a connection offers once, trimmed, with the kinds its adapter and name suggest. */
+function offeredModels(
+  connections: readonly OfferingConnection[],
+): OfferedModel[] {
+  const seen = new Set<string>();
+  const offered: OfferedModel[] = [];
   for (const connection of connections) {
     for (const model of connection.availableModels) {
       const modelId = model.trim();
       if (!modelId || seen.has(key(connection.provider, modelId))) continue;
       seen.add(key(connection.provider, modelId));
-      missing.push({ provider: connection.provider, modelId });
+      offered.push({
+        provider: connection.provider,
+        modelId,
+        kinds: inferModelKinds({ adapter: connection.adapter, modelId }),
+      });
     }
   }
-  return missing;
+  return offered;
+}
+
+/**
+ * The models that connections offer and the registry does not have yet, each once, in the order
+ * the connections list them, with the kinds they most likely serve.
+ */
+export function missingConnectionModels(
+  connections: readonly OfferingConnection[],
+  existing: ReadonlyArray<{ provider: string; modelId: string }>,
+): OfferedModel[] {
+  const known = new Set(existing.map((e) => key(e.provider, e.modelId)));
+  return offeredModels(connections).filter(
+    ({ provider, modelId }) => !known.has(key(provider, modelId)),
+  );
+}
+
+/**
+ * Entries whose kinds should change: ones that nobody has edited (their update time is their
+ * creation time) and that still read as the default `chat` although the model suggests more, such
+ * as entries an older release created before kinds existed. An edited entry is never touched.
+ */
+export function kindCorrections(
+  connections: readonly OfferingConnection[],
+  existing: ReadonlyArray<{
+    provider: string;
+    modelId: string;
+    kinds: string[];
+    createdAt: Date;
+    updatedAt: Date;
+  }>,
+): OfferedModel[] {
+  const rows = new Map(existing.map((e) => [key(e.provider, e.modelId), e]));
+  return offeredModels(connections).filter((offered) => {
+    const row = rows.get(key(offered.provider, offered.modelId));
+    if (!row) return false;
+    const unedited =
+      row.updatedAt.getTime() - row.createdAt.getTime() < UNEDITED_WITHIN_MS;
+    const readsChat = row.kinds.length === 1 && row.kinds[0] === "chat";
+    const suggestsMore =
+      offered.kinds.length !== 1 || offered.kinds[0] !== "chat";
+    return unedited && readsChat && suggestsMore;
+  });
 }

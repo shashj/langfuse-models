@@ -6,6 +6,10 @@ import {
   saveRegistryModel,
 } from "@/src/features/model-registry/server/registryModelService";
 import {
+  parseModelKinds,
+  RegistryModelDetailsSchema,
+} from "@/src/features/model-registry/modelKinds";
+import {
   RegistryModelCapabilitiesSchema,
   RegistryModelStatusSchema,
 } from "@/src/features/model-registry/validation";
@@ -33,6 +37,7 @@ const toApiRegistryModel = (
     row.capabilities,
   );
   const defaultParams = ZodModelConfig.safeParse(row.defaultParams);
+  const details = RegistryModelDetailsSchema.safeParse(row.details);
 
   return {
     id: row.id,
@@ -41,6 +46,8 @@ const toApiRegistryModel = (
     displayName: row.displayName,
     description: row.description,
     status: status.success ? status.data : "active",
+    kinds: parseModelKinds(row.kinds),
+    details: row.details && details.success ? details.data : null,
     contextWindow: row.contextWindow,
     maxOutputTokens: row.maxOutputTokens,
     capabilities: capabilities.success ? capabilities.data : {},

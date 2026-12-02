@@ -113,7 +113,7 @@ function TopicSetupSession({
   const utils = api.useUtils();
   // Summaries and clustering run on chat models, which the registry lists. Embedding models are
   // not in it, so that slot keeps the connections' models.
-  const { models: registryModels } = useRegistryJudgeModels(projectId);
+  const { models: registryModels } = useRegistryJudgeModels(projectId, "chat");
   const canAddConnection = useHasProjectAccess({
     projectId,
     scope: "llmApiKeys:create",

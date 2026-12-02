@@ -1263,6 +1263,8 @@ model RegistryModel {
   displayName     String  @map("display_name")
   description     String?
   status          String  @default("active") // active | deprecated
+  kinds           String[] @default(["chat"]) // what the model serves: chat | embedding | decision | other, one or more
+  details         Json?   @db.JsonB // facts of a kind, e.g. { "embedding": { "dimensions": 1536 } }
   contextWindow   Int?    @map("context_window")
   maxOutputTokens Int?    @map("max_output_tokens")
   capabilities    Json    @default("{}") @db.JsonB // { tools, vision, jsonMode, reasoning }

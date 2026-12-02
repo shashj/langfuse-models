@@ -5,6 +5,10 @@ import {
 } from "@langfuse/shared";
 import { z } from "zod";
 import {
+  ModelKindsSchema,
+  RegistryModelDetailsSchema,
+} from "@/src/features/model-registry/modelKinds";
+import {
   RegistryModelCapabilitiesSchema,
   RegistryModelStatusSchema,
   UpsertRegistryModelSchema,
@@ -22,6 +26,8 @@ const APIRegistryModel = z
     displayName: z.string(),
     description: z.string().nullable(),
     status: RegistryModelStatusSchema,
+    kinds: ModelKindsSchema,
+    details: RegistryModelDetailsSchema.nullable(),
     contextWindow: z.number().int().nullable(),
     maxOutputTokens: z.number().int().nullable(),
     capabilities: RegistryModelCapabilitiesSchema,

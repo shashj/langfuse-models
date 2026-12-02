@@ -12,6 +12,7 @@ import { getRegistryModelExperimentsHref } from "@/src/features/model-registry/g
 import { getRegistryModelGenerationsHref } from "@/src/features/model-registry/getGenerationsHref";
 import { RegistryModelsTable } from "@/src/features/model-registry/components/RegistryModelsTable";
 import { UpsertRegistryModelDialog } from "@/src/features/model-registry/components/UpsertRegistryModelDialog";
+import { ModelKindSchema } from "@/src/features/model-registry/modelKinds";
 import { type RegistryModelRow } from "@/src/features/model-registry/validation";
 import { showSuccessToast } from "@/src/features/notifications/showSuccessToast";
 import { useHasProjectAccess } from "@/src/features/rbac/utils/checkProjectAccess";
@@ -47,6 +48,7 @@ export default function ModelRegistryPage() {
   });
   const [queryParams, setQueryParams] = useQueryParams({
     search: withDefault(StringParam, ""),
+    kind: withDefault(StringParam, "all"),
   });
   const hasWriteAccess = useHasProjectAccess({
     projectId,
@@ -57,6 +59,7 @@ export default function ModelRegistryPage() {
     {
       projectId,
       searchString: queryParams.search,
+      kind: ModelKindSchema.safeParse(queryParams.kind).data,
       page: paginationState.pageIndex,
       limit: paginationState.pageSize,
     },
@@ -179,6 +182,10 @@ export default function ModelRegistryPage() {
                 search={{
                   value: queryParams.search,
                   onChange: (search) => setQueryParams({ search }),
+                }}
+                kindFilter={{
+                  value: queryParams.kind,
+                  onChange: (kind) => setQueryParams({ kind }),
                 }}
                 canEdit={hasWriteAccess}
                 onEdit={(model) => openDialog({ model })}

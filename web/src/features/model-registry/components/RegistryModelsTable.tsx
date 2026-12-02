@@ -5,11 +5,17 @@ import {
 } from "@/src/components/TableCard/TableCard";
 import { type PaginationBarProps } from "@/src/components/design-system/PaginationBar/PaginationBar";
 import { type TableProps } from "@/src/components/design-system/table/Table";
+import { createBadgeListTableColumn } from "@/src/components/design-system/table/columns/createBadgeListTableColumn";
 import { createBadgeTableColumn } from "@/src/components/design-system/table/columns/createBadgeTableColumn";
 import { createDateTableColumn } from "@/src/components/design-system/table/columns/createDateTableColumn";
 import { createNumberTableColumn } from "@/src/components/design-system/table/columns/createNumberTableColumn";
 import { createTextTableColumn } from "@/src/components/design-system/table/columns/createTextTableColumn";
 import { type LangfuseColumnDef } from "@/src/components/table/types";
+import {
+  MODEL_KIND_LABELS,
+  MODEL_KINDS,
+  type ModelKind,
+} from "@/src/features/model-registry/modelKinds";
 import { numberFormatter } from "@/src/utils/numbers";
 import {
   type RegistryExperimentUsage,
@@ -23,6 +29,9 @@ import {
 } from "@/src/features/model-registry/validation";
 
 const NO_PRICING_MATCH = "No pricing match";
+const KINDS_DESCRIPTION =
+  "What the model serves. One model can serve several kinds: a text-adapter decision model also chats. Pickers list only the models of the kind they need.";
+const ALL_KINDS = "all";
 const USAGE_DESCRIPTION =
   "Generations in the selected time range that match this model's pricing definition. A model that no definition matches has no usage here: add one under Settings, Models.";
 const CONNECTION_LABELS: Record<RegistryConnectionStatus, string | undefined> =
@@ -72,6 +81,17 @@ function getColumns(
       accessorKey: "modelId",
       header: "Model ID",
       size: 180,
+    }),
+    createBadgeListTableColumn<RegistryModelRow, ModelKind>({
+      accessorFn: (row) => row.kinds,
+      id: "kinds",
+      header: "Kinds",
+      headerTooltip: { description: KINDS_DESCRIPTION },
+      size: 140,
+      getBadge: (kind) => ({
+        value: MODEL_KIND_LABELS[kind],
+        variant: "secondary",
+      }),
     }),
     createBadgeTableColumn<RegistryModelRow>({
       accessorKey: "status",
@@ -196,6 +216,7 @@ export function RegistryModelsTable({
   canViewExperiments,
   pagination,
   search,
+  kindFilter,
   toolbarActions,
   canEdit,
   onEdit,
@@ -209,6 +230,8 @@ export function RegistryModelsTable({
   canViewExperiments: boolean;
   pagination: PaginationBarProps;
   search: { value: string; onChange: (value: string) => void };
+  /** The kind the table is filtered to, "all" for none. */
+  kindFilter: { value: string; onChange: (value: string) => void };
   toolbarActions?: TableCardProps<RegistryModelRow>["toolbarActions"];
   canEdit: boolean;
   onEdit: (model: RegistryModelRow) => void;
@@ -228,6 +251,23 @@ export function RegistryModelsTable({
       pagination={pagination}
       loadingRowCount={Math.min(pagination.state.pageSize, 8)}
       search={{ ...search, placeholder: "Search models" }}
+      filters={[
+        {
+          id: "kind",
+          label: "Kind",
+          placeholder: "All kinds",
+          type: "select",
+          value: kindFilter.value,
+          onChange: kindFilter.onChange,
+          options: [
+            { value: ALL_KINDS, label: "All kinds" },
+            ...MODEL_KINDS.map((kind) => ({
+              value: kind,
+              label: MODEL_KIND_LABELS[kind],
+            })),
+          ],
+        },
+      ]}
       toolbarActions={toolbarActions}
       onRowClick={onEdit}
       actions={(model) => [

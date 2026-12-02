@@ -35,7 +35,7 @@ service:
       response: RegistryModel
     replace:
       method: PUT
-      docs: Replace a registry model. Every writable field is set from the request, so fields that are left out are cleared.
+      docs: Replace a registry model. Every writable field is set from the request, so fields that are left out are cleared, except `kinds`, which keeps its current value when it is left out.
       path: /registry-models/{id}
       path-parameters:
         id: string
@@ -55,8 +55,30 @@ types:
       - active
       - deprecated
 
+  RegistryModelKind:
+    docs: What a model serves. `other` is for kinds that have no value of their own yet, such as rerank, image or audio models.
+    enum:
+      - chat
+      - embedding
+      - decision
+      - other
+
+  EmbeddingModelDetails:
+    properties:
+      dimensions:
+        type: optional<integer>
+        docs: The length of the vectors the model returns.
+      maxInputTokens:
+        type: optional<integer>
+        docs: The most tokens the model reads in one input.
+
+  RegistryModelDetails:
+    docs: Facts of a kind, one object per kind that has any.
+    properties:
+      embedding: optional<EmbeddingModelDetails>
+
   RegistryModelCapabilities:
-    docs: What the model supports. A field that is left out means unknown.
+    docs: What the model supports, for a chat model. A field that is left out means unknown.
     properties:
       tools: optional<boolean>
       vision: optional<boolean>
@@ -75,9 +97,15 @@ types:
       displayName: string
       description: optional<string>
       status: RegistryModelStatus
+      kinds:
+        type: list<RegistryModelKind>
+        docs: What the model serves. One model can serve several kinds, for example a text-adapter decision model also chats.
+      details:
+        type: optional<RegistryModelDetails>
+        docs: Facts of a kind, such as the dimensions of an embedding model.
       contextWindow:
         type: optional<integer>
-        docs: Context window in tokens.
+        docs: Context window in tokens. Chat models only.
       maxOutputTokens: optional<integer>
       capabilities: RegistryModelCapabilities
       defaultParams:
@@ -102,9 +130,15 @@ types:
       status:
         type: optional<RegistryModelStatus>
         docs: Defaults to `active`.
+      kinds:
+        type: optional<list<RegistryModelKind>>
+        docs: What the model serves, at least one. Left out on create, they are inferred from the model id (`chat` unless the id names an embedding or a decision model). Left out on replace, the current kinds stay.
+      details:
+        type: optional<RegistryModelDetails>
+        docs: Facts of a kind. `embedding` details need the `embedding` kind.
       contextWindow:
         type: optional<integer>
-        docs: Context window in tokens.
+        docs: Context window in tokens. Chat models only.
       maxOutputTokens: optional<integer>
       capabilities: optional<RegistryModelCapabilities>
       defaultParams: optional<prompts.PromptModelParams>

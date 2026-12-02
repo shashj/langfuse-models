@@ -96,7 +96,7 @@ function ConfigureTopicsSettings({
   });
   // Summaries and clustering run on chat models, which the registry lists. Embedding models are
   // not in it, so that slot keeps the connections' models.
-  const { models: registryModels } = useRegistryJudgeModels(projectId);
+  const { models: registryModels } = useRegistryJudgeModels(projectId, "chat");
   const providerGroups = onlyRegistryModels(
     connections.map<[string, string[]]>((connection) => [
       connection.provider,

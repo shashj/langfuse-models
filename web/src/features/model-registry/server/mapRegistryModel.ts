@@ -1,6 +1,10 @@
 import { type Prisma } from "@langfuse/shared/src/db";
 import { ZodModelConfig } from "@langfuse/shared";
 import {
+  parseModelKinds,
+  RegistryModelDetailsSchema,
+} from "@/src/features/model-registry/modelKinds";
+import {
   RegistryModelCapabilitiesSchema,
   RegistryModelStatusSchema,
   type RegistryConnectionStatus,
@@ -26,6 +30,7 @@ export function toRegistryModelRow(
     row.capabilities,
   );
   const defaultParams = ZodModelConfig.safeParse(row.defaultParams);
+  const details = RegistryModelDetailsSchema.safeParse(row.details);
 
   return {
     id: row.id,
@@ -34,6 +39,8 @@ export function toRegistryModelRow(
     displayName: row.displayName,
     description: row.description,
     status: status.success ? status.data : "active",
+    kinds: parseModelKinds(row.kinds),
+    details: row.details && details.success ? details.data : null,
     contextWindow: row.contextWindow,
     maxOutputTokens: row.maxOutputTokens,
     capabilities: capabilities.success ? capabilities.data : {},

@@ -307,6 +307,32 @@ describe("llmApiKey.all RPC", () => {
     ]);
   });
 
+  it("should give a synced registry entry the kinds its model suggests", async () => {
+    const provider = `registry-kinds-${randomUUID()}`;
+
+    await new LlmConnectionService().create({
+      owner: { type: "project", projectId, organizationId: orgId },
+      input: {
+        provider,
+        adapter: LLMAdapter.OpenAI,
+        secretKey: "registry-kinds-secret",
+        withDefaultModels: false,
+        customModels: ["gpt-4o-custom", "gpt-6-luna", "house-embed"],
+      },
+      actor: { userId: session.user!.id, orgId, projectId },
+    });
+
+    const entries = await prisma.registryModel.findMany({
+      where: { projectId, provider },
+      orderBy: { modelId: "asc" },
+    });
+    expect(entries.map(({ modelId, kinds }) => ({ modelId, kinds }))).toEqual([
+      { modelId: "gpt-4o-custom", kinds: ["chat"] },
+      { modelId: "gpt-6-luna", kinds: ["chat", "decision"] },
+      { modelId: "house-embed", kinds: ["embedding"] },
+    ]);
+  });
+
   it("should create a Bedrock llm api key with a Bedrock API key", async () => {
     const secret = "bedrock-api-key-1234";
 

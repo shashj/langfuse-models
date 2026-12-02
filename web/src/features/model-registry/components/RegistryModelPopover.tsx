@@ -3,6 +3,10 @@ import { useState, type ReactNode } from "react";
 
 import { Popover, PopoverContent } from "@/src/components/ui/popover";
 import { registryModelsHref } from "@/src/features/model-registry/registryHref";
+import {
+  MODEL_KIND_LABELS,
+  modelHasKind,
+} from "@/src/features/model-registry/modelKinds";
 import { getCapabilityState } from "@/src/features/model-registry/capabilityState";
 import { getConnectionProblem } from "@/src/features/model-registry/connectionProblem";
 import { describeParams } from "@/src/features/model-registry/paramDifferences";
@@ -64,38 +68,73 @@ function RegistryModelDetails({
           {data.provider} · {data.modelId}
         </p>
       </div>
+      <Row
+        label="Kinds"
+        value={data.kinds.map((kind) => MODEL_KIND_LABELS[kind]).join(", ")}
+      />
       <Row label="Status" value={data.status} />
       <Row label="Connection" value={connectionProblem?.summary ?? "Can run"} />
-      <Row
-        label="Context window"
-        value={data.contextWindow ? `${data.contextWindow} tokens` : "Not set"}
-      />
-      <Row
-        label="Max output"
-        value={
-          data.maxOutputTokens ? `${data.maxOutputTokens} tokens` : "Not set"
-        }
-      />
-      {CAPABILITY_KEYS.map((key) => (
-        <Row
-          key={key}
-          label={CAPABILITY_LABELS[key]}
-          value={
-            CAPABILITY_STATE_TEXT[getCapabilityState(data.capabilities, key)]
-          }
-        />
-      ))}
+      {modelHasKind(data.kinds, "embedding") ? (
+        <>
+          <Row
+            label="Dimensions"
+            value={
+              data.details?.embedding?.dimensions
+                ? String(data.details.embedding.dimensions)
+                : "Not set"
+            }
+          />
+          <Row
+            label="Max input"
+            value={
+              data.details?.embedding?.maxInputTokens
+                ? `${data.details.embedding.maxInputTokens} tokens`
+                : "Not set"
+            }
+          />
+        </>
+      ) : null}
+      {modelHasKind(data.kinds, "chat") ? (
+        <>
+          <Row
+            label="Context window"
+            value={
+              data.contextWindow ? `${data.contextWindow} tokens` : "Not set"
+            }
+          />
+          <Row
+            label="Max output"
+            value={
+              data.maxOutputTokens
+                ? `${data.maxOutputTokens} tokens`
+                : "Not set"
+            }
+          />
+          {CAPABILITY_KEYS.map((key) => (
+            <Row
+              key={key}
+              label={CAPABILITY_LABELS[key]}
+              value={
+                CAPABILITY_STATE_TEXT[
+                  getCapabilityState(data.capabilities, key)
+                ]
+              }
+            />
+          ))}
+        </>
+      ) : null}
       <Row
         label="Pricing"
         value={data.pricingModel?.modelName ?? "No pricing definition"}
       />
-      {params.length === 0 ? (
+      {modelHasKind(data.kinds, "chat") && params.length === 0 ? (
         <Row label="Default params" value="None set" />
-      ) : (
-        params.map(({ label, value }) => (
-          <Row key={label} label={label} value={value} />
-        ))
-      )}
+      ) : null}
+      {modelHasKind(data.kinds, "chat")
+        ? params.map(({ label, value }) => (
+            <Row key={label} label={label} value={value} />
+          ))
+        : null}
     </div>
   );
 }
