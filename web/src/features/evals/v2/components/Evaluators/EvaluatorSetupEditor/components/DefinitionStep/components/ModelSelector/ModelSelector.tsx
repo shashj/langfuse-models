@@ -47,7 +47,7 @@ export function ModelSelector({
   const utils = api.useUtils();
   // The picker lists the registry's models. Whether the selected model's connection exists is
   // still read from the connections, so a deprecated model in use is not reported as missing.
-  const registryModels = useRegistryJudgeModels(projectId);
+  const { models: registryModels } = useRegistryJudgeModels(projectId);
   const onboardingAnalytics = useEvalOnboardingAnalytics();
   const trackModelChange = (modelMode: "default" | "custom") => {
     onboardingAnalytics?.track("eval:onboarding_model_changed", { modelMode });

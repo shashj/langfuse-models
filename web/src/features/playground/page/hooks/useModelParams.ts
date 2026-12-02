@@ -11,10 +11,43 @@ import {
   type UIModelParams,
 } from "@langfuse/shared";
 import { type ModelParamsContext } from "@/src/components/ModelParameters";
+import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
 import { getModelNameKey, getModelProviderKey } from "../storage/keys";
 import { getEnabledModelParamState } from "@/src/utils/getFinalModelParams";
 import { getDefaultAdapterParams } from "../utils/defaultAdapterParams";
 import { buildPlaygroundModelParams } from "../utils/promptModelParams";
+
+/** The models a connection lists: its own custom models, and the adapter's when it offers them. */
+const getConnectionModels = (connection: {
+  adapter: LLMAdapter;
+  customModels: string[];
+  withDefaultModels: boolean;
+}) =>
+  connection.withDefaultModels
+    ? connection.customModels.concat(supportedModels[connection.adapter])
+    : connection.customModels;
+
+/**
+ * The models to offer: the registry's when it is known, else the connection's. A deprecated
+ * registry model is not offered for new use, but the one that is selected stays in the list so a
+ * form that opens with it does not swap it for another model.
+ */
+function getOfferedModels({
+  connectionModels,
+  registryModels,
+  selectedModel,
+}: {
+  connectionModels: string[];
+  registryModels: string[] | undefined;
+  selectedModel: string;
+}) {
+  if (!registryModels) return connectionModels;
+  const keepsSelected =
+    selectedModel &&
+    connectionModels.includes(selectedModel) &&
+    !registryModels.includes(selectedModel);
+  return keepsSelected ? [...registryModels, selectedModel] : registryModels;
+}
 
 type PromptConfigModel = {
   selectionKey?: string;
@@ -58,7 +91,12 @@ export const useModelParams = (
     },
     { enabled: Boolean(projectId) },
   );
-  const hasLoadedLlmConnections = availableLLMApiKeys.data !== undefined;
+  // The models offered are the registry's, once it has loaded. Without access to the registry the
+  // connections' own lists are offered.
+  const { models: registryModels, isPending: registryPending } =
+    useRegistryJudgeModels(projectId as string);
+  const hasLoadedLlmConnections =
+    availableLLMApiKeys.data !== undefined && !registryPending;
 
   // Generate window-specific localStorage keys
   const modelNameKey = getModelNameKey(windowId ?? "");
@@ -111,38 +149,40 @@ export const useModelParams = (
     [availableLLMApiKeys.data?.data, resolvedPromptConfigProvider],
   );
 
-  const providerModelCombinations =
-    availableLLMApiKeys.data?.data.reduce((acc, v) => {
-      if (v.withDefaultModels) {
-        acc.push(
-          ...supportedModels[v.adapter].map((m) => `${v.provider}: ${m}`),
-        );
-      }
-      acc.push(...v.customModels.map((m) => `${v.provider}: ${m}`));
-
-      return acc;
-    }, [] as string[]) ?? [];
+  const providerModelCombinations = useMemo(() => {
+    const registryByProvider = new Map(registryModels?.providerGroups);
+    return (availableLLMApiKeys.data?.data ?? []).flatMap((connection) =>
+      (
+        registryByProvider.get(connection.provider) ??
+        getConnectionModels(connection)
+      ).map((model) => `${connection.provider}: ${model}`),
+    );
+  }, [availableLLMApiKeys.data?.data, registryModels]);
 
   const promptConfigProviderModelCombination =
     resolvedPromptConfigProvider && promptConfigModel
       ? `${resolvedPromptConfigProvider}: ${promptConfigModel}`
       : undefined;
 
-  if (
+  const offeredCombinations =
     promptConfigProviderModelCombination &&
     !providerModelCombinations.includes(promptConfigProviderModelCombination)
-  ) {
-    providerModelCombinations.push(promptConfigProviderModelCombination);
-  }
+      ? [...providerModelCombinations, promptConfigProviderModelCombination]
+      : providerModelCombinations;
 
+  const selectedModelValue = modelParams.model.value;
   const availableModels = useMemo(() => {
     if (!selectedProviderApiKey) return [];
 
-    const baseModels = selectedProviderApiKey.withDefaultModels
-      ? selectedProviderApiKey.customModels.concat(
-          supportedModels[selectedProviderApiKey.adapter],
-        )
-      : selectedProviderApiKey.customModels;
+    const connectionModels = getConnectionModels(selectedProviderApiKey);
+    const registryProviderModels = new Map(registryModels?.providerGroups).get(
+      selectedProviderApiKey.provider,
+    );
+    const baseModels = getOfferedModels({
+      connectionModels,
+      registryModels: registryProviderModels,
+      selectedModel: selectedModelValue,
+    });
 
     const shouldAddModelFromPromptConfig =
       resolvedPromptConfigProvider === selectedProviderApiKey.provider &&
@@ -152,7 +192,13 @@ export const useModelParams = (
     return shouldAddModelFromPromptConfig
       ? [...baseModels, promptConfigModel]
       : baseModels;
-  }, [promptConfigModel, resolvedPromptConfigProvider, selectedProviderApiKey]);
+  }, [
+    promptConfigModel,
+    resolvedPromptConfigProvider,
+    selectedProviderApiKey,
+    registryModels,
+    selectedModelValue,
+  ]);
 
   const updateModelParamValue = useCallback<
     ModelParamsContext["updateModelParamValue"]
@@ -343,6 +389,6 @@ export const useModelParams = (
     availableModels,
     updateModelParamValue,
     setModelParamEnabled,
-    providerModelCombinations,
+    providerModelCombinations: offeredCombinations,
   };
 };
