@@ -7,25 +7,34 @@ import { RegistryParamDifferences } from "@/src/features/model-registry/componen
 import { useRegistryModelMatch } from "@/src/features/model-registry/hooks/useRegistryModelMatches";
 import { useRegistryParamDifferences } from "@/src/features/model-registry/hooks/useRegistryParamDifferences";
 import { describeParams } from "@/src/features/model-registry/paramDifferences";
+import type {
+  RegistryMatch,
+  RegistryMatchEntry,
+} from "@/src/features/model-registry/registryMatchState";
 
 /**
- * What the registry says about the model an evaluator version ran with: whether it is a registry
- * model, and, for a version that holds its own copy of the parameters, those parameters and how
- * they differ from the registry entry's defaults. Without `modelParams` the version reads its
- * model's settings when it runs (the project default), so there is no copy to show.
+ * What the registry says about a model that something ran with: whether it is a registry model,
+ * and, for something that holds its own copy of the parameters (an evaluator version, an
+ * experiment run), those parameters and how they differ from the registry entry's defaults.
+ * Without `modelParams` there is no copy to show, such as for a project default that is read
+ * when it runs. `match` is for a caller that knows the entry better than its provider and model
+ * do, such as a run that stored the entry's id.
  */
-export function EvaluatorModelRegistryInfo({
+export function RegistryModelInfo({
   projectId,
   provider,
   model,
   modelParams,
+  match: knownMatch,
 }: {
   projectId: string;
   provider: string;
   model: string;
   modelParams?: ModelConfig | null;
+  match?: RegistryMatch<RegistryMatchEntry>;
 }) {
-  const match = useRegistryModelMatch({ projectId, provider, model });
+  const foundMatch = useRegistryModelMatch({ projectId, provider, model });
+  const match = knownMatch ?? foundMatch;
   const isCopy = modelParams !== undefined;
   const differences = useRegistryParamDifferences({
     projectId,

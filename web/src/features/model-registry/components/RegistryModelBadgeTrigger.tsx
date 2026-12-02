@@ -3,11 +3,13 @@ import { forwardRef, type ComponentPropsWithoutRef } from "react";
 import { Boxes } from "@langfuse/icons";
 
 import { Badge } from "@/src/components/design-system/Badge/Badge";
-import type { RegistryLookupEntry } from "@/src/features/model-registry/hooks/useRegistryModelMatches";
-import type { RegistryMatch } from "@/src/features/model-registry/registryMatchState";
+import type {
+  RegistryMatch,
+  RegistryMatchEntry,
+} from "@/src/features/model-registry/registryMatchState";
 import { cn } from "@/src/utils/tailwind";
 
-type Match = RegistryMatch<RegistryLookupEntry>;
+type Match = RegistryMatch<RegistryMatchEntry>;
 
 const BADGES = {
   registry: { text: "Registry", color: "filled" },
