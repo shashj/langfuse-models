@@ -13,6 +13,7 @@ import { env } from "@/src/env.mjs";
 import { type JudgeModel } from "@/src/features/evals/v2/judgeModel";
 import { useHasProjectAccess } from "@/src/features/rbac/utils/checkProjectAccess";
 import { api } from "@/src/utils/api";
+import { TopicModelRegistryBadge } from "./TopicModelRegistryBadge";
 import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
 import { onlyRegistryModels } from "@/src/features/model-registry/registryJudgeModels";
 import { useTopicsCapture } from "./useTopicsCapture";
@@ -377,6 +378,9 @@ function TopicSetupSession({
         ),
         embeddingRegistryModels?.providerGroups ?? null,
         settings.stored.embedding,
+      )}
+      renderModelInfo={(model) => (
+        <TopicModelRegistryBadge projectId={projectId} model={model} />
       )}
       connectionCaption={topicConnectionCaption(connections)}
       hasConnection={connections.length > 0}

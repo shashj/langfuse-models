@@ -16,6 +16,7 @@ import {
 } from "./ConfigureTopicsDialog";
 import { type ConfigureTopicsSettingsInput } from "./useTopicSettings";
 import { topicsSetupPayload } from "./topics-setup";
+import { TopicModelRegistryBadge } from "./TopicModelRegistryBadge";
 import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
 import { onlyRegistryModels } from "@/src/features/model-registry/registryJudgeModels";
 import {
@@ -263,6 +264,9 @@ function ConfigureTopicsSettings({
     <ConfigureTopicsDialog
       providerGroups={providerGroups}
       embeddingProviderGroups={embeddingGroups}
+      renderModelInfo={(model) => (
+        <TopicModelRegistryBadge projectId={projectId} model={model} />
+      )}
       embeddingDimensionsFor={(model) =>
         registryEmbeddingDimensions(
           embeddingRegistryModels?.modelDetails(model.provider, model.model) ??
