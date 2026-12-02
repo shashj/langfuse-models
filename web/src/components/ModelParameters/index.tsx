@@ -34,6 +34,9 @@ import { FormDescription } from "@/src/components/ui/form";
 import { CodeMirrorEditor } from "@/src/components/editor/CodeMirrorEditor";
 import { Switch } from "@/src/components/design-system/Switch/Switch";
 import { LLMApiKeyComponent } from "./LLMApiKeyComponent";
+import { RegistryModelBadgeTrigger } from "@/src/features/model-registry/components/RegistryModelBadgeTrigger";
+import { RegistryModelPopover } from "@/src/features/model-registry/components/RegistryModelPopover";
+import { useRegistryModelMatch } from "@/src/features/model-registry/hooks/useRegistryModelMatches";
 
 export type ModelParamsContext = {
   modelParams: UIModelParams;
@@ -66,6 +69,27 @@ export const ModelParameters: React.FC<ModelParamsContext> = ({
   isEmbedded = false,
 }) => {
   const projectId = useProjectIdFromURL();
+  // Whether the selected model is a registry model, with what its entry sets.
+  const registryMatch = useRegistryModelMatch({
+    projectId: projectId ?? "",
+    provider: modelParams.provider.value,
+    model: modelParams.model.value,
+  });
+  const registryBadge =
+    projectId && registryMatch ? (
+      <RegistryModelPopover
+        projectId={projectId}
+        match={registryMatch}
+        modelName={modelParams.model.value}
+      >
+        <PopoverTrigger asChild>
+          <RegistryModelBadgeTrigger
+            match={registryMatch}
+            modelName={modelParams.model.value}
+          />
+        </PopoverTrigger>
+      </RegistryModelPopover>
+    ) : null;
   const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
   const [modelSettingsUsed, setModelSettingsUsed] = useState(false);
 
@@ -208,6 +232,7 @@ export const ModelParameters: React.FC<ModelParamsContext> = ({
                 {modelParamsDescription}
               </FormDescription>
             ) : undefined}
+            {registryBadge}
           </div>
           <div className="shrink-0">{SettingsButton}</div>
         </div>
@@ -270,6 +295,7 @@ export const ModelParameters: React.FC<ModelParamsContext> = ({
             modelParamsDescription={modelParamsDescription}
             layout="vertical"
           />
+          {registryBadge}
         </div>
       </div>
     </div>

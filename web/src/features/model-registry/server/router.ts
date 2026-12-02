@@ -367,7 +367,9 @@ export const modelRegistryRouter = createTRPCRouter({
 
   /**
    * Light lookup for trace views: registry entries by their own id, by `(provider, modelId)` or
-   * by the pricing definition that observations store as `internal_model_id`. An entry is priced
+   * by the pricing definition that observations store as `internal_model_id`, or by model id alone
+   * for places that know no provider (every connection's entry of that model is returned). An
+   * entry is priced
    * by the definition it is linked to, or else the one that matches its model id. Skips the
    * connection lookup that `getAll` and `getById` do.
    */
@@ -382,6 +384,7 @@ export const modelRegistryRouter = createTRPCRouter({
           .array(z.object({ provider: z.string(), modelId: z.string() }))
           .max(100)
           .default([]),
+        modelIds: z.array(z.string()).max(100).default([]),
       }),
     )
     .query(async ({ input, ctx }) => {
@@ -392,6 +395,9 @@ export const modelRegistryRouter = createTRPCRouter({
 
       const direct: Prisma.RegistryModelWhereInput[] = [
         ...(input.ids.length > 0 ? [{ id: { in: input.ids } }] : []),
+        ...(input.modelIds.length > 0
+          ? [{ modelId: { in: input.modelIds } }]
+          : []),
         ...input.pairs.map(({ provider, modelId }) => ({ provider, modelId })),
       ];
       if (direct.length === 0 && input.pricingModelIds.length === 0) return [];
@@ -401,6 +407,8 @@ export const modelRegistryRouter = createTRPCRouter({
         provider: true,
         displayName: true,
         modelId: true,
+        status: true,
+        defaultParams: true,
         pricingModel: { select: { id: true, modelName: true } },
       } satisfies Prisma.RegistryModelSelect;
       const requested =
@@ -448,6 +456,8 @@ export const modelRegistryRouter = createTRPCRouter({
           provider: entry.provider,
           displayName: entry.displayName,
           modelId: entry.modelId,
+          status: entry.status,
+          defaultParams: entry.defaultParams,
           pricingModelId: pricing.get(entry.id)?.id ?? null,
         }));
     }),

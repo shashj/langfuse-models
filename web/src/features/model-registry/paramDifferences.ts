@@ -15,6 +15,15 @@ const show = (value: unknown) => {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 };
 
+/** The parameters a configuration sets, labelled, in a fixed order. Parameters it leaves out are absent. */
+export function describeParams(
+  params: ModelConfig | null | undefined,
+): Array<{ label: string; value: string }> {
+  return PARAMS.filter(({ key }) => params?.[key] !== undefined).map(
+    ({ key, label }) => ({ label, value: show(params?.[key]) }),
+  );
+}
+
 /**
  * The parameters that a copy and a registry entry's defaults set differently, with both values.
  * A copy differing is not necessarily stale (its parameters may have been tuned on purpose), so

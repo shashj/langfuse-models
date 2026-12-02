@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentProps } from "react";
 import { SLOW_QUERY_HINT_TEXT, truncate } from "@langfuse/shared";
 import { Tooltip } from "../../../Tooltip/Tooltip";
+import { TextLink } from "../../../TextLink/TextLink";
 import { ExpandToggle } from "../../../ExpandToggle/ExpandToggle";
 import { useFitRowCount } from "./useFitRowCount";
 import { cn } from "@/src/utils/tailwind";
@@ -445,6 +446,8 @@ type DataTableProps = {
       detail?: string;
       truncateAt?: number;
       indent?: number;
+      /** Makes the value a link to this path. */
+      href?: string;
     }[];
   }[];
   /** Collapsed is the initial fallback; measured height determines how many rows fit. */
@@ -553,7 +556,15 @@ function DataTableContent({
                               : undefined
                           }
                         >
-                          {text}
+                          {cell.href ? (
+                            <TextLink
+                              path={cell.href}
+                              value={String(text)}
+                              title={cell.title}
+                            />
+                          ) : (
+                            text
+                          )}
                         </span>
                       </span>
                     );

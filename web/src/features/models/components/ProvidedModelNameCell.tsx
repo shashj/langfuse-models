@@ -1,5 +1,6 @@
 import { PlusCircle } from "@langfuse/icons";
 import { IdTableCell } from "@/src/components/design-system/table/components/IdTableCell/IdTableCell";
+import { RegistryModelCompactBadge } from "@/src/features/model-registry/components/RegistryModelCompactBadge";
 import { UpsertModelFormDialogController } from "@/src/features/models/components/UpsertModelFormDialog/UpsertModelFormDialogController";
 
 /**
@@ -28,8 +29,9 @@ export function ProvidedModelNameCell({
   // identical baseline whether or not the trailing affordance is present.
   if (modelId) {
     return (
-      <span className="inline-flex max-w-full min-w-0 items-center">
+      <span className="inline-flex max-w-full min-w-0 items-center gap-1">
         <IdTableCell value={modelName} />
+        <RegistryModelCompactBadge projectId={projectId} model={modelName} />
       </span>
     );
   }
@@ -48,25 +50,28 @@ export function ProvidedModelNameCell({
       : undefined;
 
   return (
-    <UpsertModelFormDialogController
-      action="create"
-      owner={{ scope: "project", projectId }}
-      prefilledModelData={{ modelName, prices }}
-    >
-      {({ openDialog }) => (
-        <button
-          type="button"
-          title={`Add a model definition for "${modelName}"`}
-          onClick={(e) => {
-            e.stopPropagation();
-            openDialog();
-          }}
-          className="inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 text-left"
-        >
-          <IdTableCell value={modelName} />
-          <PlusCircle size="base" />
-        </button>
-      )}
-    </UpsertModelFormDialogController>
+    <span className="inline-flex max-w-full min-w-0 items-center gap-1">
+      <UpsertModelFormDialogController
+        action="create"
+        owner={{ scope: "project", projectId }}
+        prefilledModelData={{ modelName, prices }}
+      >
+        {({ openDialog }) => (
+          <button
+            type="button"
+            title={`Add a model definition for "${modelName}"`}
+            onClick={(e) => {
+              e.stopPropagation();
+              openDialog();
+            }}
+            className="inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 text-left"
+          >
+            <IdTableCell value={modelName} />
+            <PlusCircle size="base" />
+          </button>
+        )}
+      </UpsertModelFormDialogController>
+      <RegistryModelCompactBadge projectId={projectId} model={modelName} />
+    </span>
   );
 }

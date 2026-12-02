@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { paramDifferences } from "@/src/features/model-registry/paramDifferences";
+import {
+  describeParams,
+  paramDifferences,
+} from "@/src/features/model-registry/paramDifferences";
 
 describe("paramDifferences", () => {
   it("has nothing to say when the parameters are the same, whatever the key order", () => {
@@ -48,5 +51,22 @@ describe("paramDifferences", () => {
         registry: '{"reasoning_effort":"high"}',
       },
     ]);
+  });
+});
+
+describe("describeParams", () => {
+  it("lists only the parameters that are set, labelled, objects as JSON", () => {
+    expect(
+      describeParams({
+        max_tokens: 512,
+        temperature: 0,
+        providerOptions: { reasoning_effort: "low" },
+      }),
+    ).toEqual([
+      { label: "Temperature", value: "0" },
+      { label: "Max tokens", value: "512" },
+      { label: "Provider options", value: '{"reasoning_effort":"low"}' },
+    ]);
+    expect(describeParams(null)).toEqual([]);
   });
 });
