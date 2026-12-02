@@ -324,6 +324,35 @@ describe("model registry tRPC router", () => {
     ]);
   });
 
+  it("looks entries up by model id alone, across connections", async () => {
+    const { projectId, caller } = await createCaller();
+    const modelId = `shared-${randomUUID()}`;
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, { provider: "conn-a", modelId }),
+    );
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        provider: "conn-b",
+        modelId,
+        status: "deprecated",
+      }),
+    );
+    await caller.modelRegistry.upsert(baseModel(projectId));
+
+    const found = await caller.modelRegistry.lookup({
+      projectId,
+      modelIds: [modelId],
+    });
+    expect(
+      found
+        .map(({ provider, status }) => ({ provider, status }))
+        .sort((a, b) => a.provider.localeCompare(b.provider)),
+    ).toEqual([
+      { provider: "conn-a", status: "active" },
+      { provider: "conn-b", status: "deprecated" },
+    ]);
+  });
+
   it("lets a project member read the registry but not change it", async () => {
     const { project, org, caller: admin } = await createCaller();
     await admin.modelRegistry.upsert(baseModel(project.id));

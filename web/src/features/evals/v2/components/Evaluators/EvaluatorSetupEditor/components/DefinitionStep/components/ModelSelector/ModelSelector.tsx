@@ -18,6 +18,9 @@ import type { EvaluatorSetupStore } from "@/src/features/evals/v2/store/evaluato
 import { useEvalOnboardingAnalytics } from "@/src/features/evals/v2/contexts/EvalOnboardingAnalyticsProvider";
 import { registryEntryToJudgeSelection } from "@/src/features/evals/v2/fns/evaluators/registryEntryToJudgeSelection";
 import { RegistryParamDifferences } from "@/src/features/model-registry/components/RegistryParamDifferences";
+import { RegistryModelBadgeTrigger } from "@/src/features/model-registry/components/RegistryModelBadgeTrigger";
+import { RegistryModelPopover } from "@/src/features/model-registry/components/RegistryModelPopover";
+import { useRegistryModelMatch } from "@/src/features/model-registry/hooks/useRegistryModelMatches";
 import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
 import { useRegistryParamDifferences } from "@/src/features/model-registry/hooks/useRegistryParamDifferences";
 import { api } from "@/src/utils/api";
@@ -104,6 +107,12 @@ export function ModelSelector({
       : null;
   const effectiveModel =
     state.mode === "default" ? defaultModel : state.selectedModel;
+  // Whether the model the evaluator will run is a registry model, and what its entry sets.
+  const registryMatch = useRegistryModelMatch({
+    projectId,
+    provider: effectiveModel?.provider,
+    model: effectiveModel?.model ?? "",
+  });
   const modelAvailability =
     !connectionsPending &&
     effectiveModel &&
@@ -163,6 +172,20 @@ export function ModelSelector({
           />
         </PopoverTrigger>
       </JudgeModelPicker>
+      {registryMatch && effectiveModel ? (
+        <RegistryModelPopover
+          projectId={projectId}
+          match={registryMatch}
+          modelName={effectiveModel.model}
+        >
+          <PopoverTrigger asChild>
+            <RegistryModelBadgeTrigger
+              match={registryMatch}
+              modelName={effectiveModel.model}
+            />
+          </PopoverTrigger>
+        </RegistryModelPopover>
+      ) : null}
       {paramDifferences && state.selectedModel ? (
         <RegistryParamDifferences
           displayName={paramDifferences.displayName}
