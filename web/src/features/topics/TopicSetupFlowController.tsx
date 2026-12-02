@@ -13,6 +13,7 @@ import { env } from "@/src/env.mjs";
 import { type JudgeModel } from "@/src/features/evals/v2/judgeModel";
 import { useHasProjectAccess } from "@/src/features/rbac/utils/checkProjectAccess";
 import { api } from "@/src/utils/api";
+import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
 import { useTopicsCapture } from "./useTopicsCapture";
 import { type ConfigureTopicsSettingsInput } from "./useTopicSettings";
 import { TopicCostEstimate } from "./TopicCostEstimate";
@@ -27,6 +28,7 @@ import {
   initialTopicSetupDraft,
   resolveTopicModelSlot,
   topicConnectionCaption,
+  onlyRegistryModels,
   topicProviderGroups,
   topicSetupMapName,
   type TopicSetupConnection,
@@ -109,6 +111,9 @@ function TopicSetupSession({
 }) {
   const capture = useTopicsCapture();
   const utils = api.useUtils();
+  // Summaries and clustering run on chat models, which the registry lists. Embedding models are
+  // not in it, so that slot keeps the connections' models.
+  const { models: registryModels } = useRegistryJudgeModels(projectId);
   const canAddConnection = useHasProjectAccess({
     projectId,
     scope: "llmApiKeys:create",
@@ -355,9 +360,9 @@ function TopicSetupSession({
       summary={draft.summary}
       embedding={draft.embedding}
       clustering={draft.clustering}
-      providerGroups={topicProviderGroups(
-        connections,
-        "chat",
+      providerGroups={onlyRegistryModels(
+        topicProviderGroups(connections, "chat", settings.stored.summary),
+        registryModels?.providerGroups ?? null,
         settings.stored.summary,
       )}
       embeddingProviderGroups={topicProviderGroups(

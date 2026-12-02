@@ -16,7 +16,12 @@ import {
 } from "./ConfigureTopicsDialog";
 import { type ConfigureTopicsSettingsInput } from "./useTopicSettings";
 import { topicsSetupPayload } from "./topics-setup";
-import { resolveTopicModelSlot, topicModelsFor } from "./topic-setup-flow";
+import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
+import {
+  onlyRegistryModels,
+  resolveTopicModelSlot,
+  topicModelsFor,
+} from "./topic-setup-flow";
 
 type ConfigureTopicsDialogControllerProps = {
   projectId: string;
@@ -89,10 +94,16 @@ function ConfigureTopicsSettings({
   const turnOn = api.topics.setAutomaticProcessing.useMutation({
     onSuccess: () => utils.topics.modelSettings.invalidate({ projectId }),
   });
-  const providerGroups = connections.map<[string, string[]]>((connection) => [
-    connection.provider,
-    topicModelsFor(connection, "chat"),
-  ]);
+  // Summaries and clustering run on chat models, which the registry lists. Embedding models are
+  // not in it, so that slot keeps the connections' models.
+  const { models: registryModels } = useRegistryJudgeModels(projectId);
+  const providerGroups = onlyRegistryModels(
+    connections.map<[string, string[]]>((connection) => [
+      connection.provider,
+      topicModelsFor(connection, "chat"),
+    ]),
+    registryModels?.providerGroups ?? null,
+  );
   const embeddingGroups = connections
     .map<[string, string[]]>((connection) => [
       connection.provider,
