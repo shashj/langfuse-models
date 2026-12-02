@@ -49,7 +49,7 @@ import { templateFormSchema } from "@/src/features/evals/utils/template-form-sch
 import { CodeMirrorEditor } from "@/src/components/editor/CodeMirrorEditor";
 import { Card, CardContent } from "@/src/components/ui/card";
 import { type RouterInput } from "@/src/utils/types";
-import { EvaluatorRegistryModelField } from "@/src/features/model-registry/components/EvaluatorRegistryModelField";
+import { useRegistryDefaultsOnModelChange } from "@/src/features/model-registry/hooks/useRegistryDefaultsOnModelChange";
 import { useRegistryPresetModel } from "@/src/features/model-registry/hooks/useRegistryPresetModel";
 import { useEvaluationModel } from "@/src/features/evals/hooks/useEvaluationModel";
 import { Checkbox } from "@/src/components/design-system/Checkbox/Checkbox";
@@ -237,6 +237,13 @@ const InnerEvalTemplateForm = (props: {
     availableProviders,
   } = useModelParams(undefined, {
     promptConfigModel: registryPreset.presetModel,
+  });
+  const withRegistryDefaults = useRegistryDefaultsOnModelChange({
+    projectId: props.projectId,
+    provider: modelParams.provider.value,
+    model: modelParams.model.value,
+    providerModelCombinations,
+    onEntry: registryPreset.pick,
   });
 
   useEvaluationModel(
@@ -720,14 +727,6 @@ const InnerEvalTemplateForm = (props: {
                   </div>
                 ) : (
                   <div className="flex flex-col gap-4">
-                    <EvaluatorRegistryModelField
-                      projectId={props.projectId}
-                      provider={modelParams.provider.value}
-                      model={modelParams.model.value}
-                      picked={registryPreset.picked}
-                      onPick={registryPreset.pick}
-                      disabled={!props.isEditing}
-                    />
                     <ModelParameters
                       customHeader={
                         <p className="text-sm leading-none font-bold">
@@ -739,7 +738,9 @@ const InnerEvalTemplateForm = (props: {
                         availableModels,
                         providerModelCombinations,
                         availableProviders,
-                        updateModelParamValue: updateModelParamValue,
+                        updateModelParamValue: withRegistryDefaults(
+                          updateModelParamValue,
+                        ),
                         setModelParamEnabled,
                         modelParamsDescription:
                           "Select a model which supports function calling.",

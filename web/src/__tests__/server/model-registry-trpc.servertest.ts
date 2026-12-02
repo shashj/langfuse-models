@@ -283,6 +283,88 @@ describe("model registry tRPC router", () => {
     expect(one.connection).toBe("model_not_listed");
   });
 
+  it("lists for a picker only active entries that a connection can run", async () => {
+    const { projectId, caller } = await createCaller();
+    await prisma.llmApiKeys.create({
+      data: {
+        projectId,
+        provider: "my-openai",
+        adapter: "openai",
+        secretKey: "not-a-real-secret",
+        displaySecretKey: "...cret",
+        customModels: ["listed", "retired"],
+        withDefaultModels: false,
+      },
+    });
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        provider: "my-openai",
+        modelId: "listed",
+        displayName: "Listed",
+      }),
+    );
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        provider: "my-openai",
+        modelId: "retired",
+        status: "deprecated",
+      }),
+    );
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, { provider: "my-openai", modelId: "newer-model" }),
+    );
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, { provider: "no-such-connection", modelId: "x" }),
+    );
+
+    await expect(
+      caller.modelRegistry.listRunnable({ projectId }),
+    ).resolves.toEqual([
+      { provider: "my-openai", modelId: "listed", displayName: "Listed" },
+    ]);
+  });
+
+  it("looks entries up by model id alone, across connections", async () => {
+    const { projectId, caller } = await createCaller();
+    const modelId = `shared-${randomUUID()}`;
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        provider: "conn-a",
+        modelId,
+        defaultParams: { temperature: 0.2 },
+      }),
+    );
+    await caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        provider: "conn-b",
+        modelId,
+        status: "deprecated",
+      }),
+    );
+    await caller.modelRegistry.upsert(baseModel(projectId));
+
+    const found = await caller.modelRegistry.lookup({
+      projectId,
+      modelIds: [modelId],
+    });
+    expect(
+      found
+        .map(({ provider, status, defaultParams }) => ({
+          provider,
+          status,
+          defaultParams,
+        }))
+        .sort((a, b) => a.provider.localeCompare(b.provider)),
+    ).toEqual([
+      {
+        provider: "conn-a",
+        status: "active",
+        defaultParams: { temperature: 0.2 },
+      },
+      { provider: "conn-b", status: "deprecated", defaultParams: null },
+    ]);
+  });
+
   it("lets a project member read the registry but not change it", async () => {
     const { project, org, caller: admin } = await createCaller();
     await admin.modelRegistry.upsert(baseModel(project.id));

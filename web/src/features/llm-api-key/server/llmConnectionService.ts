@@ -8,6 +8,7 @@ import {
   type BedrockAuthMethod,
 } from "@/src/features/llm-api-key/types";
 import { getConnectionAvailableModels } from "@/src/features/llm-api-key/availableModels";
+import { syncRegistryFromConnections } from "@/src/features/model-registry/server/syncRegistryFromConnections";
 import { decisionModelsByProvider } from "@/src/features/evals/v2/fns/evaluators/preferredDecisionModel";
 import {
   BEDROCK_USE_DEFAULT_CREDENTIALS,
@@ -569,6 +570,47 @@ export class LlmConnectionService {
     }
   }
 
+  /**
+   * Adds registry entries for the models the connections now offer, so a connection change shows
+   * in the registry right away. A project connection changes one project; an organization
+   * connection changes every project of the organization, of which only those that already use
+   * the registry are synced (the others catch up when their registry is first listed). Never
+   * fails the connection change itself.
+   */
+  private async syncRegistryModels(owner: LlmConnectionOwner): Promise<void> {
+    try {
+      const projects =
+        owner.type === "project"
+          ? [owner.projectId]
+          : (
+              await this.db.registryModel.findMany({
+                where: { project: { orgId: owner.organizationId } },
+                distinct: ["projectId"],
+                select: { projectId: true },
+              })
+            ).map((entry) => entry.projectId);
+      for (const projectId of projects) {
+        const { data } = await this.listEffectiveWithAvailableModels({
+          owner: {
+            type: "project",
+            projectId,
+            organizationId: owner.organizationId,
+          },
+        });
+        await syncRegistryFromConnections({
+          prisma: this.db,
+          projectId,
+          connections: data,
+          force: true,
+        });
+      }
+    } catch (error) {
+      logger.warn("Failed to sync registry models after a connection change", {
+        error,
+      });
+    }
+  }
+
   async list(params: {
     owner: LlmConnectionOwner;
     includeDecisionModels?: boolean;
@@ -725,6 +767,7 @@ export class LlmConnectionService {
       resourceId: key.id,
       action: "create",
     });
+    await this.syncRegistryModels(params.owner);
 
     return toSafeConnection(key);
   }
@@ -814,6 +857,8 @@ export class LlmConnectionService {
           }
         : {}),
     });
+
+    await this.syncRegistryModels(params.owner);
 
     return {
       connection: toSafeConnection(connection),
@@ -945,6 +990,7 @@ export class LlmConnectionService {
       before: toSafeConnection(existingKey),
       after: toSafeConnection(key),
     });
+    await this.syncRegistryModels(params.owner);
 
     return toSafeConnection(key);
   }
@@ -1165,5 +1211,8 @@ export class LlmConnectionService {
         }),
       ),
     ]);
+    // Removing a project connection can leave an organization connection of the same provider
+    // in effect, with models the registry may not have.
+    await this.syncRegistryModels(params.owner);
   }
 }

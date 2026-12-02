@@ -13,6 +13,7 @@ import {
 import { resolveRegistryPricing } from "@/src/features/model-registry/server/registryPricing";
 import { getRegistryExperimentUsage } from "@/src/features/model-registry/server/registryExperimentUsage";
 import { getRegistryModelUsage } from "@/src/features/model-registry/server/registryModelUsage";
+import { syncRegistryFromConnections } from "@/src/features/model-registry/server/syncRegistryFromConnections";
 import {
   removeRegistryModel,
   saveRegistryModel,
@@ -111,7 +112,18 @@ export const modelRegistryRouter = createTRPCRouter({
           : {}),
       };
 
-      const [rows, totalCount, runnable] = await Promise.all([
+      const runnable = await getRunnableModelKeys({
+        type: "project",
+        projectId: input.projectId,
+        organizationId: ctx.session.orgId,
+      });
+      // Models the connections offer get their registry entry before the list is read.
+      await syncRegistryFromConnections({
+        prisma: ctx.prisma,
+        projectId: input.projectId,
+        connections: runnable.connections,
+      });
+      const [rows, totalCount] = await Promise.all([
         ctx.prisma.registryModel.findMany({
           where,
           include: registryModelInclude,
@@ -120,11 +132,6 @@ export const modelRegistryRouter = createTRPCRouter({
           take: input.limit,
         }),
         ctx.prisma.registryModel.count({ where }),
-        getRunnableModelKeys({
-          type: "project",
-          projectId: input.projectId,
-          organizationId: ctx.session.orgId,
-        }),
       ]);
 
       const pricing = input.includePricing
@@ -144,6 +151,38 @@ export const modelRegistryRouter = createTRPCRouter({
         ),
         totalCount,
       };
+    }),
+
+  /**
+   * The models a model picker offers: active entries that a connection can run, with just what
+   * the list needs. Not paged, so a large registry stays complete.
+   */
+  listRunnable: protectedProjectProcedure
+    .input(z.object({ projectId: z.string() }))
+    .query(async ({ input, ctx }) => {
+      throwIfCannotReadRegistry({
+        session: ctx.session,
+        projectId: input.projectId,
+      });
+
+      const runnable = await getRunnableModelKeys({
+        type: "project",
+        projectId: input.projectId,
+        organizationId: ctx.session.orgId,
+      });
+      await syncRegistryFromConnections({
+        prisma: ctx.prisma,
+        projectId: input.projectId,
+        connections: runnable.connections,
+      });
+      const rows = await ctx.prisma.registryModel.findMany({
+        where: { projectId: input.projectId, status: "active" },
+        select: { provider: true, modelId: true, displayName: true },
+        orderBy: [{ provider: "asc" }, { displayName: "asc" }],
+      });
+      return rows.filter((row) =>
+        runnable.keys.has(runnableKey(row.provider, row.modelId)),
+      );
     }),
 
   getById: protectedProjectProcedure
@@ -174,6 +213,49 @@ export const modelRegistryRouter = createTRPCRouter({
         getConnectionStatus(runnable, row),
         pricing.get(row.id) ?? null,
       );
+    }),
+
+  /**
+   * The registry entry for a model a connection offers, or null when none does. A model that a
+   * connection offers always has one: it is added here if it is missing, so a picker can take
+   * the entry's defaults the moment a model is chosen.
+   */
+  resolve: protectedProjectProcedure
+    .input(
+      z.object({
+        projectId: z.string(),
+        provider: z.string(),
+        modelId: z.string(),
+      }),
+    )
+    .query(async ({ input, ctx }) => {
+      throwIfCannotReadRegistry({
+        session: ctx.session,
+        projectId: input.projectId,
+      });
+
+      const runnable = await getRunnableModelKeys({
+        type: "project",
+        projectId: input.projectId,
+        organizationId: ctx.session.orgId,
+      });
+      await syncRegistryFromConnections({
+        prisma: ctx.prisma,
+        projectId: input.projectId,
+        connections: runnable.connections,
+        force: true,
+      });
+      const row = await ctx.prisma.registryModel.findFirst({
+        where: {
+          projectId: input.projectId,
+          provider: input.provider,
+          modelId: input.modelId,
+        },
+        include: registryModelInclude,
+      });
+      return row
+        ? toRegistryModelRow(row, getConnectionStatus(runnable, row), undefined)
+        : null;
     }),
 
   upsert: protectedProjectProcedure
@@ -285,7 +367,9 @@ export const modelRegistryRouter = createTRPCRouter({
 
   /**
    * Light lookup for trace views: registry entries by their own id, by `(provider, modelId)` or
-   * by the pricing definition that observations store as `internal_model_id`. An entry is priced
+   * by the pricing definition that observations store as `internal_model_id`, or by model id alone
+   * for places that know no provider (every connection's entry of that model is returned). An
+   * entry is priced
    * by the definition it is linked to, or else the one that matches its model id. Skips the
    * connection lookup that `getAll` and `getById` do.
    */
@@ -300,6 +384,7 @@ export const modelRegistryRouter = createTRPCRouter({
           .array(z.object({ provider: z.string(), modelId: z.string() }))
           .max(100)
           .default([]),
+        modelIds: z.array(z.string()).max(100).default([]),
       }),
     )
     .query(async ({ input, ctx }) => {
@@ -310,6 +395,9 @@ export const modelRegistryRouter = createTRPCRouter({
 
       const direct: Prisma.RegistryModelWhereInput[] = [
         ...(input.ids.length > 0 ? [{ id: { in: input.ids } }] : []),
+        ...(input.modelIds.length > 0
+          ? [{ modelId: { in: input.modelIds } }]
+          : []),
         ...input.pairs.map(({ provider, modelId }) => ({ provider, modelId })),
       ];
       if (direct.length === 0 && input.pricingModelIds.length === 0) return [];
@@ -319,6 +407,8 @@ export const modelRegistryRouter = createTRPCRouter({
         provider: true,
         displayName: true,
         modelId: true,
+        status: true,
+        defaultParams: true,
         pricingModel: { select: { id: true, modelName: true } },
       } satisfies Prisma.RegistryModelSelect;
       const requested =
@@ -366,6 +456,8 @@ export const modelRegistryRouter = createTRPCRouter({
           provider: entry.provider,
           displayName: entry.displayName,
           modelId: entry.modelId,
+          status: entry.status,
+          defaultParams: entry.defaultParams,
           pricingModelId: pricing.get(entry.id)?.id ?? null,
         }));
     }),

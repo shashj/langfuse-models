@@ -22,14 +22,13 @@ function toPresetModel(entry: RegistryModelRow): PresetModel {
 
 /**
  * State for a form that fills its model fields from a registry entry. Pass `presetModel` to
- * `useModelParams` as `promptConfigModel`, and `picked` and `pick` to the registry model field.
+ * `useModelParams` as `promptConfigModel`, and `pick` to `useRegistryDefaultsOnModelChange`.
  */
 export function useRegistryPresetModel() {
   const [picked, setPicked] = useState<RegistryModelRow | null>(null);
 
   return {
     presetModel: picked ? toPresetModel(picked) : null,
-    picked,
     pick: setPicked,
   };
 }

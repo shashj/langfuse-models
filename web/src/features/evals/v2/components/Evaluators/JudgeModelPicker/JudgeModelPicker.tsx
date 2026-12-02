@@ -34,6 +34,8 @@ type JudgeModelPickerCommonProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   providerGroups: Array<[string, string[]]>;
+  /** The text shown for a model, when it is not the model id. */
+  modelLabel?: (provider: string, model: string) => string;
   onConfigureProviders: () => void;
 };
 
@@ -195,8 +197,14 @@ function selectionShowsCheck(props: JudgeModelPickerProps) {
 
 /** A controlled model selection menu for evaluators and the project default. */
 export function JudgeModelPicker(props: JudgeModelPickerProps) {
-  const { children, open, onOpenChange, providerGroups, onConfigureProviders } =
-    props;
+  const {
+    children,
+    open,
+    onOpenChange,
+    providerGroups,
+    modelLabel,
+    onConfigureProviders,
+  } = props;
   const selectsProjectDefault = props.purpose === "projectDefault";
   const selectsDecision = props.purpose === "decision";
   const defaultModel = selectsDecision ? null : props.defaultModel;
@@ -275,10 +283,11 @@ export function JudgeModelPicker(props: JudgeModelPickerProps) {
                   const isProjectDefault =
                     defaultModel?.provider === provider &&
                     defaultModel.model === model;
+                  const label = modelLabel?.(provider, model) ?? model;
                   return (
                     <CommandItem
                       key={model}
-                      value={`${provider} ${model}`}
+                      value={`${provider} ${model} ${label}`}
                       disabled={selectsProjectDefault && isProjectDefault}
                       onSelect={() =>
                         selectAndClose(() => {
@@ -300,7 +309,7 @@ export function JudgeModelPicker(props: JudgeModelPickerProps) {
                         )}
                       />
                       <span className="truncate" title={model}>
-                        {model}
+                        {label}
                       </span>
                       {isProjectDefault ? (
                         <span className="ml-auto flex shrink-0">
