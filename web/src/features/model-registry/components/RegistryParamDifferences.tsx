@@ -2,7 +2,7 @@ import { Button } from "@/src/components/ui/button";
 
 /**
  * Says how a copied model's parameters differ from a registry entry's defaults, and offers to
- * take the entry's. A difference is stated, not warned about: the parameters may have been tuned
+ * take the entry's when given a way to. A difference is stated, not warned about: the parameters may have been tuned
  * on purpose, and the copy does not remember what the entry said when it was made.
  */
 export function RegistryParamDifferences({
@@ -12,7 +12,7 @@ export function RegistryParamDifferences({
 }: {
   displayName: string;
   differences: Array<{ label: string; own: string; registry: string }>;
-  onUseRegistryDefaults: () => void;
+  onUseRegistryDefaults?: () => void;
 }) {
   return (
     <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
@@ -23,14 +23,16 @@ export function RegistryParamDifferences({
           .join(", ")}
         .
       </span>
-      <Button
-        type="button"
-        variant="link"
-        size="xs"
-        onClick={onUseRegistryDefaults}
-      >
-        Use registry defaults
-      </Button>
+      {onUseRegistryDefaults ? (
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          onClick={onUseRegistryDefaults}
+        >
+          Use registry defaults
+        </Button>
+      ) : null}
     </div>
   );
 }

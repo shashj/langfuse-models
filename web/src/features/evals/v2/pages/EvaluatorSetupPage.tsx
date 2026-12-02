@@ -1156,6 +1156,7 @@ export function EvaluatorSetupPage(
           </EvalOnboardingAnalyticsProvider>
           {initialEvaluator ? (
             <EvaluatorVersionHistorySheet
+              projectId={projectId}
               open={historyOpen}
               onOpenChange={setHistoryOpen}
               evaluatorName={initialEvaluator.name}

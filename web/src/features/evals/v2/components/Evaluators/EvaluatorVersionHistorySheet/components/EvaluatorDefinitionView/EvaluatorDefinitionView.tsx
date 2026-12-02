@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   type EvalTemplateSourceCodeLanguage,
   EvalTemplateTypeEnum,
@@ -104,8 +104,10 @@ function CodeEvaluatorDefinitionView({
 
 function LlmEvaluatorDefinitionView({
   definition,
+  modelInfo,
 }: {
   definition: Extract<EvaluatorDefinition, { type: "LLM_AS_JUDGE" }>;
+  modelInfo?: ReactNode;
 }) {
   const { variableMappings, promptMessages } = definition;
   const mappings =
@@ -153,6 +155,7 @@ function LlmEvaluatorDefinitionView({
           </PopoverTrigger>
         </JudgeModelPicker>
       </EvaluationTypeConfiguration>
+      {modelInfo}
       <section className="flex min-w-0 flex-col gap-2">
         <Label>Prompt</Label>
         {promptMessages.map((message, index) => (
@@ -203,8 +206,10 @@ function LlmEvaluatorDefinitionView({
 
 function DecisionModelDefinitionView({
   definition,
+  modelInfo,
 }: {
   definition: Extract<EvaluatorDefinition, { type: "DECISION_MODEL" }>;
+  modelInfo?: ReactNode;
 }) {
   const questions = parseDecisionModelQuestions(definition.questions);
 
@@ -224,6 +229,7 @@ function DecisionModelDefinitionView({
           }
         />
       </EvaluationTypeConfiguration>
+      {modelInfo}
       <section className="flex min-w-0 flex-col gap-2">
         <Label>Questions</Label>
         {questions.success ? (
@@ -274,15 +280,28 @@ function renderMediaAwareText(value: string) {
 /** Read-only evaluator definition with code and LLM states enforced by type. */
 export function EvaluatorDefinitionView({
   definition,
+  modelInfo,
 }: {
   definition: EvaluatorDefinition;
+  /** What to show under the model: the registry's view of it. Absent when there is none. */
+  modelInfo?: ReactNode;
 }) {
   switch (definition.type) {
     case EvalTemplateTypeEnum.CODE:
       return <CodeEvaluatorDefinitionView definition={definition} />;
     case EvalTemplateTypeEnum.DECISION_MODEL:
-      return <DecisionModelDefinitionView definition={definition} />;
+      return (
+        <DecisionModelDefinitionView
+          definition={definition}
+          modelInfo={modelInfo}
+        />
+      );
     case EvalTemplateTypeEnum.LLM_AS_JUDGE:
-      return <LlmEvaluatorDefinitionView definition={definition} />;
+      return (
+        <LlmEvaluatorDefinitionView
+          definition={definition}
+          modelInfo={modelInfo}
+        />
+      );
   }
 }

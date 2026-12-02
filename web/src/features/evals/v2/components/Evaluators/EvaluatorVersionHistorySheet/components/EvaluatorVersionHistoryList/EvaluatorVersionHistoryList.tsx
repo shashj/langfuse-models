@@ -14,7 +14,41 @@ import {
   type EvaluatorDefinition,
 } from "../EvaluatorDefinitionView/EvaluatorDefinitionView";
 import type { JudgeModel } from "@/src/features/evals/v2/judgeModel";
+import { EvaluatorModelRegistryInfo } from "@/src/features/evals/v2/components/Evaluators/EvaluatorModelRegistryInfo/EvaluatorModelRegistryInfo";
 import type { EvaluatorVersion } from "../../types";
+
+/**
+ * The registry's view of the model a version runs with: the model it pinned, with its own copy of
+ * the parameters, or else the project default, whose settings are read when it runs.
+ */
+function getModelInfo(
+  projectId: string | undefined,
+  version: EvaluatorVersion,
+  defaultModel: JudgeModel | null,
+) {
+  if (!projectId || version.type === EvalTemplateTypeEnum.CODE)
+    return undefined;
+  if (version.provider && version.model) {
+    return (
+      <EvaluatorModelRegistryInfo
+        projectId={projectId}
+        provider={version.provider}
+        model={version.model}
+        modelParams={version.modelParams}
+      />
+    );
+  }
+  if (version.type === EvalTemplateTypeEnum.DECISION_MODEL || !defaultModel) {
+    return undefined;
+  }
+  return (
+    <EvaluatorModelRegistryInfo
+      projectId={projectId}
+      provider={defaultModel.provider}
+      model={defaultModel.model}
+    />
+  );
+}
 
 function toEvaluatorDefinition(
   version: EvaluatorVersion,
@@ -59,6 +93,7 @@ function toEvaluatorDefinition(
 }
 
 export function EvaluatorVersionHistoryList({
+  projectId,
   versions,
   currentVersionId,
   defaultModel,
@@ -67,6 +102,8 @@ export function EvaluatorVersionHistoryList({
   onRestoreVersion,
   isLoading,
 }: {
+  /** Needed to show the registry's view of each version's model. */
+  projectId?: string;
   versions: EvaluatorVersion[];
   currentVersionId: string;
   defaultModel: JudgeModel | null;
@@ -158,6 +195,7 @@ export function EvaluatorVersionHistoryList({
             <div className="p-3">
               <EvaluatorDefinitionView
                 definition={toEvaluatorDefinition(version, defaultModel)}
+                modelInfo={getModelInfo(projectId, version, defaultModel)}
               />
             </div>
           </CollapsibleCard>

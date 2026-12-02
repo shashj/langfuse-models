@@ -13,6 +13,7 @@ import { EvaluatorVersionHistoryList } from "./components/EvaluatorVersionHistor
 import type { EvaluatorVersion } from "./types";
 
 export function EvaluatorVersionHistorySheet({
+  projectId,
   open,
   onOpenChange,
   evaluatorName,
@@ -27,6 +28,8 @@ export function EvaluatorVersionHistorySheet({
   isLoadingMore,
   onLoadMore,
 }: {
+  /** Needed to show the registry's view of each version's model. */
+  projectId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   evaluatorName: string;
@@ -96,6 +99,7 @@ export function EvaluatorVersionHistorySheet({
               </SheetDescription>
             </SheetHeader>
             <EvaluatorVersionHistoryList
+              projectId={projectId}
               versions={versions}
               currentVersionId={currentVersionId}
               defaultModel={defaultModel}
