@@ -108,6 +108,7 @@ function versionData(
           definition.modelParams === null
             ? Prisma.DbNull
             : (definition.modelParams as Prisma.InputJsonValue),
+        registryModelId: definition.registryModelId ?? null,
         vars: definition.vars,
         outputDefinition: definition.outputDefinition as Prisma.InputJsonValue,
       };
@@ -116,6 +117,7 @@ function versionData(
         ...commonVersionData,
         provider: definition.provider,
         model: definition.model,
+        registryModelId: definition.registryModelId ?? null,
         vars: definition.vars,
         questions: definition.questions as Prisma.InputJsonValue,
       };

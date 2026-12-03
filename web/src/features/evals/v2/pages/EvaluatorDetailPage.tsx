@@ -21,6 +21,7 @@ function toSetupDefinition(
         provider: latest.provider,
         model: latest.model,
         modelParams: latest.modelParams,
+        registryModelId: latest.registryModelId,
         vars: latest.vars,
         variableMapping: latest.variableMapping,
         outputDefinition: latest.outputDefinition,
@@ -31,6 +32,7 @@ function toSetupDefinition(
         questions: latest.questions,
         provider: latest.provider ?? "",
         model: latest.model ?? "",
+        registryModelId: latest.registryModelId,
         vars: latest.vars,
         variableMapping: latest.variableMapping,
       } as NormalizedEvaluatorDefinition;
