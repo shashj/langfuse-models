@@ -234,38 +234,4 @@ describe("prepareEvaluatorDraft", () => {
       }).definition,
     ).toBeNull();
   });
-  it("sends the registry model an evaluator follows, only while it follows one", () => {
-    const base = {
-      type: "LLM_AS_JUDGE" as const,
-      promptMessages: [{ role: "user" as const, content: "Judge {{output}}" }],
-      questions: [],
-      stateKeys: [],
-      name: "",
-      sourceCode: "",
-      sourceCodeLanguage: "TYPESCRIPT" as const,
-      scoreOutput: {
-        dataType: ScoreDataTypeEnum.NUMERIC,
-        scoreDescription: "Quality",
-        reasoningDescription: "Reasoning",
-        choices: [],
-        shouldAllowMultipleMatches: false,
-        minValue: "0",
-        maxValue: "1",
-      },
-      variableFields: {
-        output: { selectedColumnId: "output", jsonSelector: "$.answer" },
-      },
-      modelMode: "custom" as const,
-      selectedModel: { provider: "openai", model: "gpt-test" },
-      modelParams: { temperature: 0.2 },
-      initialDefinition: undefined,
-    };
-
-    expect(
-      prepareEvaluatorDraft({ ...base, registryModelId: "entry-1" }).definition,
-    ).toMatchObject({ modelConfig: { registryModelId: "entry-1" } });
-    expect(
-      prepareEvaluatorDraft({ ...base, registryModelId: null }).definition,
-    ).not.toHaveProperty("modelConfig.registryModelId");
-  });
 });

@@ -691,23 +691,6 @@ describe("model registry tRPC router", () => {
     ).rejects.toThrow(/used by 1 prompt version.*deprecated/);
   });
 
-  it("refuses to delete a model that an evaluator follows", async () => {
-    const { projectId, caller } = await createCaller();
-    const model = await caller.modelRegistry.upsert(baseModel(projectId));
-    await prisma.evaluator.create({
-      data: {
-        projectId,
-        name: `follows-model-${randomUUID()}`,
-        type: "LLM_AS_JUDGE",
-        versions: { create: { version: 1, registryModelId: model.id } },
-      },
-    });
-
-    await expect(
-      caller.modelRegistry.delete({ projectId, id: model.id }),
-    ).rejects.toThrow(/used by 1 evaluator version.*deprecated/);
-  });
-
   describe("a model that prompt versions use", () => {
     const createPromptUsing = (
       caller: Awaited<ReturnType<typeof createCaller>>["caller"],

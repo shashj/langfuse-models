@@ -133,16 +133,7 @@ type EvaluatorSetupStoreActions = {
   setModelMode: (modelMode: "default" | "custom") => void;
   setDefaultModel: (defaultModel: JudgeModel | null) => void;
   selectModel: (selectedModel: JudgeModel) => void;
-  /** Takes a model and its parameters by hand. The evaluator keeps a copy and follows nothing. */
   configureModel: (selectedModel: JudgeModel, modelParams: ModelConfig) => void;
-  /** Runs the evaluator on a registry entry as it is when it runs. The parameters shown are its defaults at this time. */
-  followRegistryModel: (
-    selectedModel: JudgeModel,
-    modelParams: ModelConfig,
-    registryModelId: string,
-  ) => void;
-  /** Keeps the model and parameters as they are, as the evaluator's own copy. */
-  stopFollowingRegistryModel: () => void;
   setSelectedObservation: (
     selectedObservation: SampleObservation | null,
   ) => void;
@@ -177,8 +168,6 @@ export type EvaluatorSetupStoreState = {
   defaultModel: JudgeModel | null;
   selectedModel: JudgeModel | null;
   modelParams: ModelConfig | null;
-  /** The registry entry the evaluator follows, or null when it runs on its own copy. */
-  registryModelId: string | null;
   hasChangedModelSelection: boolean;
   selectedObservation: SampleObservation | null;
   sampleFilter: FilterState;
@@ -330,11 +319,6 @@ export function createEvaluatorSetupStore({
       initialDefinition?.type === "LLM_AS_JUDGE"
         ? initialDefinition.modelParams
         : null,
-    registryModelId:
-      initialDefinition?.type === "LLM_AS_JUDGE" ||
-      initialDefinition?.type === "DECISION_MODEL"
-        ? (initialDefinition.registryModelId ?? null)
-        : null,
     hasChangedModelSelection: false,
     selectedObservation: null,
     sampleFilter: initialSampleFilter ?? [
@@ -368,7 +352,6 @@ export function createEvaluatorSetupStore({
               modelMode: "custom",
               selectedModel: null,
               modelParams: null,
-              registryModelId: null,
             };
           }
           if (state.type === EvalTemplateTypeEnum.DECISION_MODEL) {
@@ -378,7 +361,6 @@ export function createEvaluatorSetupStore({
               modelMode: "default",
               selectedModel: null,
               modelParams: null,
-              registryModelId: null,
             };
           }
           return { ...target, type };
@@ -570,12 +552,7 @@ export function createEvaluatorSetupStore({
       setActiveMapping: (activeMapping) => set({ activeMapping }),
       setModelPickerOpen: (modelPickerOpen) => set({ modelPickerOpen }),
       setModelMode: (modelMode) =>
-        set((state) => ({
-          modelMode,
-          hasChangedModelSelection: true,
-          registryModelId:
-            modelMode === "custom" ? state.registryModelId : null,
-        })),
+        set({ modelMode, hasChangedModelSelection: true }),
       setDefaultModel: (defaultModel) => set({ defaultModel }),
       selectModel: (selectedModel) =>
         set((state) => ({
@@ -587,30 +564,14 @@ export function createEvaluatorSetupStore({
             state.selectedModel.model === selectedModel.model
               ? state.modelParams
               : null,
-          registryModelId:
-            state.selectedModel?.provider === selectedModel.provider &&
-            state.selectedModel.model === selectedModel.model
-              ? state.registryModelId
-              : null,
         })),
       configureModel: (selectedModel, modelParams) =>
         set({
           selectedModel,
           modelParams,
-          registryModelId: null,
           modelMode: "custom",
           hasChangedModelSelection: true,
         }),
-      followRegistryModel: (selectedModel, modelParams, registryModelId) =>
-        set({
-          selectedModel,
-          modelParams,
-          registryModelId,
-          modelMode: "custom",
-          hasChangedModelSelection: true,
-        }),
-      stopFollowingRegistryModel: () =>
-        set({ registryModelId: null, hasChangedModelSelection: true }),
       setSelectedObservation: (selectedObservation) =>
         set({ selectedObservation }),
       setSampleFilter: (sampleFilter) => set({ sampleFilter }),
@@ -659,7 +620,6 @@ export function createEvaluatorSetupStore({
               modelMode: "custom",
               selectedModel,
               modelParams: null,
-              registryModelId: definition.registryModelId ?? null,
               hasChangedModelSelection: true,
             };
           }
@@ -676,9 +636,6 @@ export function createEvaluatorSetupStore({
             modelMode: selectedModel ? "custom" : "default",
             selectedModel,
             modelParams: selectedModel ? definition.modelParams : null,
-            registryModelId: selectedModel
-              ? (definition.registryModelId ?? null)
-              : null,
             hasChangedModelSelection: true,
           };
         }),
