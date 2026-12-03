@@ -45,6 +45,7 @@ import {
   testEvaluatorOnTrace as executeEvaluatorTestOnTrace,
 } from "./testEvaluator";
 import * as repository from "./evaluatorRepository";
+import { applyFollowedRegistryModel } from "./followRegistryModel";
 import {
   EvaluatorConfigurationError,
   EvaluatorModelConfigurationError,
@@ -286,7 +287,11 @@ export class EvaluatorService {
     );
   }
 
-  async create(input: CreateEvaluatorInput, createdByUserId: string | null) {
+  async create(
+    createInput: CreateEvaluatorInput,
+    createdByUserId: string | null,
+  ) {
+    const input = await this.withFollowedModel(createInput);
     const block = await validateEvaluatorForPersistence(input);
     try {
       const evaluator = await this.prisma.$transaction((prisma) =>
@@ -348,9 +353,10 @@ export class EvaluatorService {
   // Temporary fallback for the unstable Evaluators API until the final API
   // exposes explicit create and update semantics.
   async upsertByName(
-    input: CreateEvaluatorInput,
+    upsertInput: CreateEvaluatorInput,
     createdByUserId: string | null,
   ) {
+    const input = await this.withFollowedModel(upsertInput);
     const block = await validateEvaluatorForPersistence(input);
     const result = await this.prisma.$transaction(async (prisma) => {
       const matches = await repository.findEvaluatorsByName({
@@ -415,10 +421,11 @@ export class EvaluatorService {
   }
 
   async update(
-    input: UpdateEvaluatorInput,
+    updateInput: UpdateEvaluatorInput,
     createdByUserId: string | null,
     options?: { forceNewVersion?: boolean },
   ) {
+    const input = await this.withFollowedModel(updateInput);
     const block = await validateEvaluatorForPersistence(input);
     const evaluator = await this.prisma.$transaction((tx) =>
       updateEvaluator({
@@ -438,7 +445,17 @@ export class EvaluatorService {
     return normalizeEvaluatorPromptMessages(evaluator);
   }
 
-  async patch(input: PatchEvaluatorInput, createdByUserId: string | null) {
+  async patch(patchInput: PatchEvaluatorInput, createdByUserId: string | null) {
+    const input = patchInput.definition
+      ? {
+          ...patchInput,
+          definition: await applyFollowedRegistryModel(
+            this.prisma,
+            patchInput.projectId,
+            patchInput.definition,
+          ),
+        }
+      : patchInput;
     const validationResult = input.definition
       ? await this.validatePatchedEvaluatorForPersistence(
           input,
@@ -460,6 +477,20 @@ export class EvaluatorService {
       evaluatorId: evaluator.id,
     });
     return normalizeEvaluatorPromptMessages(evaluator);
+  }
+
+  /** The input with the model of a followed registry entry written into its definition. */
+  private async withFollowedModel<
+    T extends { projectId: string; definition: EvaluatorDefinition },
+  >(input: T): Promise<T> {
+    return {
+      ...input,
+      definition: await applyFollowedRegistryModel(
+        this.prisma,
+        input.projectId,
+        input.definition,
+      ),
+    };
   }
 
   private async validatePatchedEvaluatorForPersistence(
@@ -976,6 +1007,7 @@ export function toEvaluatorDefinition(
     provider: string | null;
     model: string | null;
     modelParams: unknown;
+    registryModelId?: string | null;
     vars: string[];
     variableMapping: unknown;
     outputDefinition: unknown;
@@ -1004,6 +1036,11 @@ function toEvaluatorDefinitionInput(
         provider: version.provider,
         model: version.model,
         modelParams: version.modelParams,
+        // Left out when nothing is followed, so a definition that never mentions the registry
+        // compares equal to the one read back.
+        ...(version.registryModelId
+          ? { registryModelId: version.registryModelId }
+          : {}),
         vars: version.vars,
         variableMapping: version.variableMapping,
         outputDefinition: version.outputDefinition,

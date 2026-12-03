@@ -35,6 +35,7 @@ function getModelInfo(
         provider={version.provider}
         model={version.model}
         modelParams={version.modelParams}
+        followsRegistry={Boolean(version.registryModelId)}
       />
     );
   }

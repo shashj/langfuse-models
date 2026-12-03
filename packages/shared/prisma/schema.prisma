@@ -1273,7 +1273,8 @@ model RegistryModel {
   pricingModelId String? @map("pricing_model_id")
   pricingModel   Model?  @relation(fields: [pricingModelId], references: [id], onDelete: SetNull)
 
-  prompts Prompt[]
+  prompts           Prompt[]
+  evaluatorVersions EvaluatorVersion[]
 
   @@unique([projectId, provider, modelId])
   @@index([projectId])
@@ -1451,9 +1452,16 @@ model EvaluatorVersion {
   sourceCodeLanguage EvaluatorSourceCodeLanguage? @map("source_code_language")
   questions          Json?
 
+  // Set when this version follows a registry model: the worker runs it on that entry's current
+  // connection, model and default parameters. `provider`, `model` and `modelParams` keep the
+  // entry's values from the time of saving.
+  registryModelId String?        @map("registry_model_id")
+  registryModel   RegistryModel? @relation(fields: [registryModelId], references: [id], onDelete: NoAction)
+
   topicClusteringRuns TopicClusteringRun[]
 
   @@unique([evaluatorId, version(sort: Desc)])
+  @@index([registryModelId])
   @@map("evaluator_versions")
 }
 

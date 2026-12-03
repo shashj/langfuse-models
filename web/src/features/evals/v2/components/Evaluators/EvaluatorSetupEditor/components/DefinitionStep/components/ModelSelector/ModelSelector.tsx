@@ -17,11 +17,13 @@ import {
 import type { EvaluatorSetupStore } from "@/src/features/evals/v2/store/evaluatorSetupStore/evaluatorSetupStore";
 import { useEvalOnboardingAnalytics } from "@/src/features/evals/v2/contexts/EvalOnboardingAnalyticsProvider";
 import { registryEntryToJudgeSelection } from "@/src/features/evals/v2/fns/evaluators/registryEntryToJudgeSelection";
+import { FollowRegistryModelSwitch } from "@/src/features/model-registry/components/FollowRegistryModelSwitch";
 import { RegistryParamDifferences } from "@/src/features/model-registry/components/RegistryParamDifferences";
 import { RegistryModelBadgeTrigger } from "@/src/features/model-registry/components/RegistryModelBadgeTrigger";
 import { RegistryModelPopover } from "@/src/features/model-registry/components/RegistryModelPopover";
 import { useRegistryModelMatch } from "@/src/features/model-registry/hooks/useRegistryModelMatches";
 import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
+import { describeParams } from "@/src/features/model-registry/paramDifferences";
 import { useRegistryParamDifferences } from "@/src/features/model-registry/hooks/useRegistryParamDifferences";
 import { api } from "@/src/utils/api";
 
@@ -82,6 +84,7 @@ export function ModelSelector({
       mode: state.modelMode,
       selectedModel: state.selectedModel,
       modelParams: state.modelParams,
+      registryModelId: state.registryModelId,
       actions: state.actions,
     })),
   );
@@ -113,6 +116,40 @@ export function ModelSelector({
     provider: effectiveModel?.provider,
     model: effectiveModel?.model ?? "",
   });
+  // The entry the selected model is, for following it. An evaluator that already follows one keeps
+  // the switch even when the registry has since changed which entry the model names.
+  const followableEntry =
+    state.mode === "custom" &&
+    registryMatch &&
+    (registryMatch.state === "registry" || registryMatch.state === "deprecated")
+      ? registryMatch.entry
+      : null;
+  // The entry the evaluator follows, as it is now: the parameters of its own copy may be older.
+  const followedEntry = api.modelRegistry.getById.useQuery(
+    { projectId, id: state.registryModelId as string },
+    {
+      enabled: Boolean(state.registryModelId),
+      refetchOnWindowFocus: false,
+      retry: false,
+    },
+  ).data;
+  const followRegistryModel = async (follow: boolean) => {
+    if (!follow) {
+      state.actions.stopFollowingRegistryModel();
+      return;
+    }
+    if (!followableEntry || !state.selectedModel) return;
+    const entry = await utils.modelRegistry.getById
+      .fetch({ projectId, id: followableEntry.id })
+      .catch(() => null);
+    if (!entry) return;
+    const selection = registryEntryToJudgeSelection(entry);
+    state.actions.followRegistryModel(
+      selection.model,
+      selection.modelParams,
+      entry.id,
+    );
+  };
   const modelAvailability =
     !connectionsPending &&
     effectiveModel &&
@@ -186,7 +223,24 @@ export function ModelSelector({
           </PopoverTrigger>
         </RegistryModelPopover>
       ) : null}
-      {paramDifferences && state.selectedModel ? (
+      {followableEntry || state.registryModelId ? (
+        <FollowRegistryModelSwitch
+          displayName={
+            followedEntry?.displayName ??
+            followableEntry?.displayName ??
+            "its registry model"
+          }
+          currentParams={
+            followedEntry
+              ? describeParams(followedEntry.defaultParams)
+              : undefined
+          }
+          checked={state.registryModelId !== null}
+          disabled={!followableEntry && state.registryModelId === null}
+          onCheckedChange={followRegistryModel}
+        />
+      ) : null}
+      {paramDifferences && state.selectedModel && !state.registryModelId ? (
         <RegistryParamDifferences
           displayName={paramDifferences.displayName}
           differences={paramDifferences.differences}

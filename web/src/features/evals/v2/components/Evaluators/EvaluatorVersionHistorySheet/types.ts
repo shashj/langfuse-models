@@ -16,6 +16,8 @@ export type EvaluatorVersion = {
   provider: string | null;
   model: string | null;
   modelParams: ModelConfig | null;
+  /** The registry model this version follows, if any. */
+  registryModelId?: string | null;
   vars: string[];
   variableMapping: unknown;
   outputDefinition: unknown;

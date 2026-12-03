@@ -1472,4 +1472,94 @@ describe("EvaluatorService", () => {
       evaluatorIds,
     );
   });
+
+  describe("following a registry model", () => {
+    const createEntry = (
+      data: Partial<Prisma.RegistryModelUncheckedCreateInput> = {},
+    ) =>
+      prisma.registryModel.create({
+        data: {
+          projectId,
+          provider: "openai",
+          modelId: `gpt-${crypto.randomUUID()}`,
+          displayName: "Follow me",
+          defaultParams: { temperature: 0.2 },
+          ...data,
+        },
+      });
+    const followInput = (name: string, registryModelId: string) => {
+      const input = llmInput(name);
+      // What the editor sends: the model and parameters it showed, and the entry to follow.
+      input.definition.provider = "stale-connection";
+      input.definition.model = "stale-model";
+      input.definition.modelParams = { temperature: 0.9 };
+      input.definition.registryModelId = registryModelId;
+      return input;
+    };
+
+    it("stores the entry's model and parameters as the copy, and the entry as the one followed", async () => {
+      const service = createService();
+      const entry = await createEntry();
+
+      const created = await service.create(
+        followInput("Follows the registry", entry.id),
+        null,
+      );
+
+      expect(created.versions[0]).toMatchObject({
+        provider: "openai",
+        model: entry.modelId,
+        modelParams: { temperature: 0.2 },
+        registryModelId: entry.id,
+      });
+    });
+
+    it("writes a new version with the entry's current values when it is saved again", async () => {
+      const service = createService();
+      const entry = await createEntry();
+      const created = await service.create(
+        followInput("Refreshes its copy", entry.id),
+        null,
+      );
+      await prisma.registryModel.update({
+        where: { id: entry.id },
+        data: { defaultParams: { temperature: 0.5 } },
+      });
+
+      const updated = await service.update(
+        {
+          ...followInput("Refreshes its copy", entry.id),
+          evaluatorId: created.id,
+        },
+        null,
+      );
+
+      expect(updated.versions[0]).toMatchObject({
+        version: 2,
+        modelParams: { temperature: 0.5 },
+        registryModelId: entry.id,
+      });
+    });
+
+    it("refuses an entry of another project", async () => {
+      const service = createService();
+      const foreign = await createEntry({ projectId: otherProjectId });
+
+      await expect(
+        service.create(followInput("Foreign entry", foreign.id), null),
+      ).rejects.toThrow(/not found in the project/);
+    });
+
+    it("refuses an entry that does not serve chat", async () => {
+      const service = createService();
+      const embedding = await createEntry({
+        kinds: ["embedding"],
+        defaultParams: Prisma.DbNull,
+      });
+
+      await expect(
+        service.create(followInput("Embedding entry", embedding.id), null),
+      ).rejects.toThrow(/serves chat/);
+    });
+  });
 });
