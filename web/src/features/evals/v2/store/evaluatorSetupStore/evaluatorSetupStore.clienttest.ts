@@ -438,6 +438,57 @@ describe("createEvaluatorSetupStore", () => {
     expect(store.getState().modelParams).toBeNull();
   });
 
+  it("follows a registry model until the model or its parameters are changed by hand", () => {
+    const store = createEvaluatorSetupStore({
+      initialEvaluator: null,
+      mode: "create",
+    });
+    const { actions } = store.getState();
+    const model = { provider: "OpenAI", model: "gpt-4.1-mini" };
+
+    actions.followRegistryModel(model, { temperature: 0.2 }, "entry-1");
+    expect(store.getState().registryModelId).toBe("entry-1");
+
+    // Picking the model it already has keeps following; picking another one does not.
+    actions.selectModel(model);
+    expect(store.getState().registryModelId).toBe("entry-1");
+    actions.selectModel({ provider: "OpenAI", model: "gpt-4.1" });
+    expect(store.getState().registryModelId).toBeNull();
+
+    actions.followRegistryModel(model, { temperature: 0.2 }, "entry-1");
+    actions.configureModel(model, { temperature: 0.7 });
+    expect(store.getState().registryModelId).toBeNull();
+
+    actions.followRegistryModel(model, { temperature: 0.2 }, "entry-1");
+    actions.stopFollowingRegistryModel();
+    expect(store.getState()).toMatchObject({
+      registryModelId: null,
+      selectedModel: model,
+      modelParams: { temperature: 0.2 },
+    });
+  });
+
+  it("opens a decision-model evaluator that follows a registry model, and keeps following it after applying that definition", () => {
+    const definition = {
+      type: "DECISION_MODEL" as const,
+      questions: [],
+      provider: "typesafe",
+      model: "jev-1.13.0",
+      registryModelId: "entry-1",
+      vars: [],
+      variableMapping: [],
+    };
+    const store = createEvaluatorSetupStore({
+      initialEvaluator: { name: "", description: "", definition },
+      mode: "edit",
+    });
+    expect(store.getState().registryModelId).toBe("entry-1");
+
+    store.getState().actions.stopFollowingRegistryModel();
+    store.getState().actions.applyDefinition(definition);
+    expect(store.getState().registryModelId).toBe("entry-1");
+  });
+
   it("loads an old LLM definition without replacing evaluator metadata", () => {
     const store = createEvaluatorSetupStore({
       initialEvaluator: {
