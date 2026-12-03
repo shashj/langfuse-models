@@ -149,6 +149,7 @@ export function getEvaluatorVersionDefinition(
       questions: version.questions as DecisionModelDefinition["questions"],
       provider: version.provider ?? "",
       model: version.model ?? "",
+      registryModelId: version.registryModelId,
       vars: version.vars,
       variableMapping:
         version.variableMapping as DecisionModelDefinition["variableMapping"],

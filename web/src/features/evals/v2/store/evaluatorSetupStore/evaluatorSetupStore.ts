@@ -331,7 +331,8 @@ export function createEvaluatorSetupStore({
         ? initialDefinition.modelParams
         : null,
     registryModelId:
-      initialDefinition?.type === "LLM_AS_JUDGE"
+      initialDefinition?.type === "LLM_AS_JUDGE" ||
+      initialDefinition?.type === "DECISION_MODEL"
         ? (initialDefinition.registryModelId ?? null)
         : null,
     hasChangedModelSelection: false,
@@ -658,7 +659,7 @@ export function createEvaluatorSetupStore({
               modelMode: "custom",
               selectedModel,
               modelParams: null,
-              registryModelId: null,
+              registryModelId: definition.registryModelId ?? null,
               hasChangedModelSelection: true,
             };
           }

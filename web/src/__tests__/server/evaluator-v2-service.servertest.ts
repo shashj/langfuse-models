@@ -1541,6 +1541,69 @@ describe("EvaluatorService", () => {
       });
     });
 
+    describe("a decision-model evaluator", () => {
+      const decisionInput = (name: string, registryModelId: string) => ({
+        projectId,
+        name,
+        description: null,
+        definition: {
+          type: "DECISION_MODEL" as const,
+          questions: [
+            {
+              id: "readiness",
+              scoreName: "send_readiness",
+              type: "choice" as const,
+              instructions: "Is `reply` ready to send?",
+              options: [{ value: "ready" }, { value: "needs_revision" }],
+            },
+          ],
+          // What the editor sent: the model it showed, and the entry to follow.
+          provider: "stale-connection",
+          model: "stale-model",
+          registryModelId,
+          vars: ["reply"],
+          variableMapping: [
+            {
+              templateVariable: "reply",
+              selectedColumnId: "output",
+              jsonSelector: null,
+            },
+          ],
+        },
+      });
+
+      it("stores the entry's connection and model as the copy", async () => {
+        const entry = await createEntry({
+          provider: "typesafe",
+          modelId: "jev-1.13.0",
+          kinds: ["decision"],
+          defaultParams: Prisma.DbNull,
+        });
+
+        const created = await createService().create(
+          decisionInput("Follows a decision model", entry.id),
+          null,
+        );
+
+        expect(created.versions[0]).toMatchObject({
+          provider: "typesafe",
+          model: "jev-1.13.0",
+          registryModelId: entry.id,
+        });
+      });
+
+      it("refuses an entry that does not serve decisions", async () => {
+        const chatOnly = await createEntry();
+
+        await expect(
+          createService().create(
+            decisionInput("Follows a chat model", chatOnly.id),
+            null,
+          ),
+        ).rejects.toThrow(/serves decisions/);
+      });
+    });
+
     it("refuses an entry of another project", async () => {
       const service = createService();
       const foreign = await createEntry({ projectId: otherProjectId });

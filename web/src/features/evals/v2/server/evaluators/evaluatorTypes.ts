@@ -86,6 +86,8 @@ const DecisionModelEvaluatorDefinitionSchema =
     questions: DecisionModelQuestionsSchema,
     provider: z.string().min(1),
     model: z.string().min(1),
+    /** The registry model this version follows; null when it runs on its own copy. */
+    registryModelId: z.string().nullable().optional(),
     vars: z.array(DecisionModelStateKeySchema),
   });
 
@@ -113,7 +115,11 @@ const LlmEvaluatorDefinitionInputSchema = EvaluatorVersionBaseSchema.extend({
 const DecisionModelEvaluatorDefinitionInputSchema = z.object({
   type: z.literal(EvalTemplateType.DECISION_MODEL),
   questions: DecisionModelQuestionsSchema,
-  modelConfig: EvaluatorModelConfigSchema.pick({ provider: true, model: true }),
+  modelConfig: EvaluatorModelConfigSchema.pick({
+    provider: true,
+    model: true,
+    registryModelId: true,
+  }),
   /** The state: one entry per key. Required, unlike LLM judges. */
   variableMapping: observationVariableMappingList.min(1),
 });
@@ -134,6 +140,9 @@ export const EvaluatorDefinitionInputSchema = z
           questions: definition.questions,
           provider: definition.modelConfig.provider,
           model: definition.modelConfig.model,
+          ...(definition.modelConfig.registryModelId
+            ? { registryModelId: definition.modelConfig.registryModelId }
+            : {}),
           vars: definition.variableMapping.map(
             ({ templateVariable }) => templateVariable,
           ),

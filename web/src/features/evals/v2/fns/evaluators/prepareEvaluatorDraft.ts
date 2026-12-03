@@ -69,6 +69,9 @@ export function prepareEvaluatorDraft(params: EvaluatorSetupDraftState) {
             modelConfig: {
               provider: params.selectedModel.provider,
               model: params.selectedModel.model,
+              ...(params.registryModelId
+                ? { registryModelId: params.registryModelId }
+                : {}),
             },
             variableMapping,
           }

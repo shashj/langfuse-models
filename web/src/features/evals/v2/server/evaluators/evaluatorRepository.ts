@@ -117,6 +117,7 @@ function versionData(
         ...commonVersionData,
         provider: definition.provider,
         model: definition.model,
+        registryModelId: definition.registryModelId ?? null,
         vars: definition.vars,
         questions: definition.questions as Prisma.InputJsonValue,
       };

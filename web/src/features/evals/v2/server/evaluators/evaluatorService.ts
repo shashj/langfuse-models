@@ -1051,6 +1051,9 @@ function toEvaluatorDefinitionInput(
         questions: version.questions,
         provider: version.provider ?? "",
         model: version.model ?? "",
+        ...(version.registryModelId
+          ? { registryModelId: version.registryModelId }
+          : {}),
         vars: version.vars,
         variableMapping: version.variableMapping,
       };

@@ -7,11 +7,14 @@ import { SwitchInput } from "@/src/components/design-system/SwitchInput/SwitchIn
 export function FollowRegistryModelSwitch({
   displayName,
   currentParams,
+  withParameters = true,
   checked,
   disabled,
   onCheckedChange,
 }: {
   displayName: string;
+  /** False for a model that has no parameters, such as a decision model. */
+  withParameters?: boolean;
   /** The entry's parameters as they are now, shown while following: the evaluator's own copy may be older. */
   currentParams?: Array<{ label: string; value: string }>;
   checked: boolean;
@@ -23,8 +26,8 @@ export function FollowRegistryModelSwitch({
       id="follow-registry-model"
       description={
         checked
-          ? `Follows ${displayName} in the registry: it runs on the entry's current connection, model and parameters${describeCurrent(currentParams)}. Changing the parameters here stops following.`
-          : `Follow ${displayName} in the registry, so later changes to its connection, model and default parameters apply to this evaluator. Without it the evaluator keeps a copy.`
+          ? `Follows ${displayName} in the registry: it runs on the entry's current ${withParameters ? `connection, model and parameters${describeCurrent(currentParams)}. Changing the parameters here stops following.` : "connection and model. Choosing another model here stops following."}`
+          : `Follow ${displayName} in the registry, so later changes to its ${withParameters ? "connection, model and default parameters" : "connection and model"} apply to this evaluator. Without it the evaluator keeps a copy.`
       }
       checked={checked}
       disabled={disabled}
