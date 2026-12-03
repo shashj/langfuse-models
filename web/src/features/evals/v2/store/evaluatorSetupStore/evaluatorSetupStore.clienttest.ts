@@ -468,6 +468,27 @@ describe("createEvaluatorSetupStore", () => {
     });
   });
 
+  it("opens a decision-model evaluator that follows a registry model, and keeps following it after applying that definition", () => {
+    const definition = {
+      type: "DECISION_MODEL" as const,
+      questions: [],
+      provider: "typesafe",
+      model: "jev-1.13.0",
+      registryModelId: "entry-1",
+      vars: [],
+      variableMapping: [],
+    };
+    const store = createEvaluatorSetupStore({
+      initialEvaluator: { name: "", description: "", definition },
+      mode: "edit",
+    });
+    expect(store.getState().registryModelId).toBe("entry-1");
+
+    store.getState().actions.stopFollowingRegistryModel();
+    store.getState().actions.applyDefinition(definition);
+    expect(store.getState().registryModelId).toBe("entry-1");
+  });
+
   it("loads an old LLM definition without replacing evaluator metadata", () => {
     const store = createEvaluatorSetupStore({
       initialEvaluator: {

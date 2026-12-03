@@ -35,6 +35,7 @@ vi.mock("@/src/features/model-registry/hooks/useRegistryModelMatches", () => ({
 
 vi.mock("@/src/utils/api", () => ({
   api: {
+    useUtils: () => ({}),
     llmApiKey: {
       effective: {
         useQuery: () => ({ isSuccess: true, data: { data: [connection] } }),

@@ -18,6 +18,7 @@ import {
   preferredDecisionModel,
 } from "@/src/features/evals/v2/fns/evaluators/preferredDecisionModel";
 import type { EvaluatorSetupStore } from "@/src/features/evals/v2/store/evaluatorSetupStore/evaluatorSetupStore";
+import { FollowRegistryModelSwitch } from "@/src/features/model-registry/components/FollowRegistryModelSwitch";
 import { RegistryModelBadgeTrigger } from "@/src/features/model-registry/components/RegistryModelBadgeTrigger";
 import { RegistryModelPopover } from "@/src/features/model-registry/components/RegistryModelPopover";
 import { useRegistryModelMatch } from "@/src/features/model-registry/hooks/useRegistryModelMatches";
@@ -40,7 +41,10 @@ export function DecisionModelSelector({
 }) {
   const [open, setOpen] = useState(false);
   const selectedModel = useStore(store, (state) => state.selectedModel);
-  const selectModel = store.getState().actions.selectModel;
+  const registryModelId = useStore(store, (state) => state.registryModelId);
+  const actions = store.getState().actions;
+  const selectModel = actions.selectModel;
+  const utils = api.useUtils();
   const connections = api.llmApiKey.effective.useQuery({
     projectId,
     includeDecisionModels: true,
@@ -104,6 +108,30 @@ export function DecisionModelSelector({
     model: displayedModel?.model ?? "",
   });
 
+  // The entry the model is, for following it. An evaluator that already follows one keeps the
+  // switch even when the registry has since changed which entry the model names.
+  const followableEntry =
+    registryMatch &&
+    (registryMatch.state === "registry" || registryMatch.state === "deprecated")
+      ? registryMatch.entry
+      : null;
+  const followRegistryModel = async (follow: boolean) => {
+    if (!follow) {
+      actions.stopFollowingRegistryModel();
+      return;
+    }
+    if (!followableEntry) return;
+    const entry = await utils.modelRegistry.getById
+      .fetch({ projectId, id: followableEntry.id })
+      .catch(() => null);
+    if (!entry) return;
+    actions.followRegistryModel(
+      { provider: entry.provider, model: entry.modelId },
+      {},
+      entry.id,
+    );
+  };
+
   if (
     connections.isSuccess &&
     providerGroups.length === 0 &&
@@ -156,6 +184,15 @@ export function DecisionModelSelector({
             />
           </PopoverTrigger>
         </RegistryModelPopover>
+      ) : null}
+      {followableEntry || registryModelId ? (
+        <FollowRegistryModelSwitch
+          displayName={followableEntry?.displayName ?? "its registry model"}
+          withParameters={false}
+          checked={registryModelId !== null}
+          disabled={!followableEntry && registryModelId === null}
+          onCheckedChange={followRegistryModel}
+        />
       ) : null}
       {unsupportedMessage ? (
         <p className="text-destructive text-xs">{unsupportedMessage}</p>

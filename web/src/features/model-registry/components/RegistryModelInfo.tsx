@@ -65,12 +65,13 @@ export function RegistryModelInfo({
       ) : null}
       {followsRegistry ? (
         <p className="text-muted-foreground text-xs">
-          Follows this registry model: it runs on the entry&apos;s current
-          connection, model and parameters. Saved with:{" "}
-          {params.length === 0
-            ? "no model parameters"
-            : params.map(({ label, value }) => `${label} ${value}`).join(", ")}
-          .
+          Follows this registry model: it runs on the entry&apos;s current{" "}
+          {isCopy
+            ? "connection, model and parameters."
+            : "connection and model."}
+          {isCopy
+            ? ` Saved with: ${params.length === 0 ? "no model parameters" : params.map(({ label, value }) => `${label} ${value}`).join(", ")}.`
+            : ""}
         </p>
       ) : null}
       {isCopy && !followsRegistry ? (
