@@ -28,6 +28,11 @@ vi.mock("@/src/features/model-registry/hooks/useRegistryJudgeModels", () => ({
   }),
 }));
 
+// The registry badge is tested with the badge; here the model has no registry match.
+vi.mock("@/src/features/model-registry/hooks/useRegistryModelMatches", () => ({
+  useRegistryModelMatch: () => null,
+}));
+
 vi.mock("@/src/utils/api", () => ({
   api: {
     llmApiKey: {

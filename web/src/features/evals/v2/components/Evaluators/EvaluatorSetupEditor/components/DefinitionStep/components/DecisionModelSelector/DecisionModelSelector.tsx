@@ -18,6 +18,9 @@ import {
   preferredDecisionModel,
 } from "@/src/features/evals/v2/fns/evaluators/preferredDecisionModel";
 import type { EvaluatorSetupStore } from "@/src/features/evals/v2/store/evaluatorSetupStore/evaluatorSetupStore";
+import { RegistryModelBadgeTrigger } from "@/src/features/model-registry/components/RegistryModelBadgeTrigger";
+import { RegistryModelPopover } from "@/src/features/model-registry/components/RegistryModelPopover";
+import { useRegistryModelMatch } from "@/src/features/model-registry/hooks/useRegistryModelMatches";
 import { useRegistryJudgeModels } from "@/src/features/model-registry/hooks/useRegistryJudgeModels";
 import { onlyRegistryModels } from "@/src/features/model-registry/registryJudgeModels";
 import { api } from "@/src/utils/api";
@@ -94,6 +97,13 @@ export function DecisionModelSelector({
   const displayedModel =
     selectedModel ?? preferredDecisionModel(rows, registryGroups);
 
+  // Whether the model the evaluator will use is a registry model, and what its entry sets.
+  const registryMatch = useRegistryModelMatch({
+    projectId,
+    provider: displayedModel?.provider,
+    model: displayedModel?.model ?? "",
+  });
+
   if (
     connections.isSuccess &&
     providerGroups.length === 0 &&
@@ -133,6 +143,20 @@ export function DecisionModelSelector({
           />
         </PopoverTrigger>
       </JudgeModelPicker>
+      {registryMatch && displayedModel ? (
+        <RegistryModelPopover
+          projectId={projectId}
+          match={registryMatch}
+          modelName={displayedModel.model}
+        >
+          <PopoverTrigger asChild>
+            <RegistryModelBadgeTrigger
+              match={registryMatch}
+              modelName={displayedModel.model}
+            />
+          </PopoverTrigger>
+        </RegistryModelPopover>
+      ) : null}
       {unsupportedMessage ? (
         <p className="text-destructive text-xs">{unsupportedMessage}</p>
       ) : null}
