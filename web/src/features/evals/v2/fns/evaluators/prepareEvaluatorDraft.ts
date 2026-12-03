@@ -21,7 +21,8 @@ type EvaluatorSetupDraftState = Pick<
   | "selectedModel"
   | "modelParams"
   | "initialDefinition"
->;
+> &
+  Partial<Pick<EvaluatorSetupStoreState, "registryModelId">>;
 
 export function prepareEvaluatorDraft(params: EvaluatorSetupDraftState) {
   const outputDefinition = buildScoreOutputDefinition(params.scoreOutput);
@@ -68,6 +69,9 @@ export function prepareEvaluatorDraft(params: EvaluatorSetupDraftState) {
             modelConfig: {
               provider: params.selectedModel.provider,
               model: params.selectedModel.model,
+              ...(params.registryModelId
+                ? { registryModelId: params.registryModelId }
+                : {}),
             },
             variableMapping,
           }
@@ -87,6 +91,9 @@ export function prepareEvaluatorDraft(params: EvaluatorSetupDraftState) {
                     provider: params.selectedModel.provider,
                     model: params.selectedModel.model,
                     modelParams: params.modelParams,
+                    ...(params.registryModelId
+                      ? { registryModelId: params.registryModelId }
+                      : {}),
                   }
                 : null,
             variableMapping: mappings.map(({ variable, fieldState }) => ({

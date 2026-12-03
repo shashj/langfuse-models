@@ -863,6 +863,7 @@ export { DefaultViewAssignmentsSchema } from "./services/DefaultViewService/type
 export { type DefaultViewAssignments } from "./services/DefaultViewService/types";
 export { type ResolvedDefault } from "./services/DefaultViewService/types";
 export { DefaultEvalModelService } from "./services/DefaultEvaluationModelService/DefaultEvalModelService";
+export * from "./services/DefaultEvaluationModelService/followedRegistryModel";
 export * from "./services/blockEvaluators";
 export * from "./services/getProjectAdminEmails";
 export * from "./services/SlackService";

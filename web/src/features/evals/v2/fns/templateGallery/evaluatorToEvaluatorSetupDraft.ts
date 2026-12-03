@@ -15,6 +15,7 @@ export function evaluatorToEvaluatorSetupDraft(
           provider: latest.provider,
           model: latest.model,
           modelParams: latest.modelParams,
+          registryModelId: latest.registryModelId,
           vars: latest.vars,
           variableMapping: latest.variableMapping,
           outputDefinition: latest.outputDefinition,

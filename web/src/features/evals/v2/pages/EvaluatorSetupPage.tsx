@@ -149,6 +149,7 @@ export function getEvaluatorVersionDefinition(
       questions: version.questions as DecisionModelDefinition["questions"],
       provider: version.provider ?? "",
       model: version.model ?? "",
+      registryModelId: version.registryModelId,
       vars: version.vars,
       variableMapping:
         version.variableMapping as DecisionModelDefinition["variableMapping"],
@@ -161,6 +162,7 @@ export function getEvaluatorVersionDefinition(
     provider: version.provider,
     model: version.model,
     modelParams: version.modelParams,
+    registryModelId: version.registryModelId,
     vars: version.vars,
     variableMapping:
       version.variableMapping as LlmEvaluatorDefinition["variableMapping"],
@@ -408,6 +410,7 @@ export function EvaluatorSetupPage(
     provider: version.provider,
     model: version.model,
     modelParams: version.modelParams as EvaluatorVersion["modelParams"],
+    registryModelId: version.registryModelId,
     vars: version.vars,
     variableMapping: version.variableMapping,
     outputDefinition: version.outputDefinition,

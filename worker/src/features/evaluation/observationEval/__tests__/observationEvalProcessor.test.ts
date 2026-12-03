@@ -38,6 +38,9 @@ vi.mock("@langfuse/shared/src/db", async () => {
         findFirst: vi.fn(),
         updateMany: vi.fn(),
       },
+      registryModel: {
+        findFirst: vi.fn(),
+      },
     },
   };
 });
@@ -338,6 +341,57 @@ describe("processEval", () => {
           },
           // Pausing targets the evaluator, not the rule it ran for.
           evaluatorId: evaluator.id,
+        }),
+      );
+    });
+
+    it("runs a version that follows a registry model on the entry's current model and parameters", async () => {
+      setupV2Job();
+      (
+        prisma.evaluationRuleEvaluatorAssignment.findFirst as Mock
+      ).mockResolvedValue({
+        ...assignment,
+        evaluator: {
+          ...evaluator,
+          versions: [{ ...version, registryModelId: "registry-entry-1" }],
+        },
+      });
+      (prisma.registryModel.findFirst as Mock).mockResolvedValue({
+        provider: "followed-provider",
+        modelId: "followed-model",
+        defaultParams: { temperature: 0.1 },
+        kinds: ["chat"],
+      });
+      const observation = createTestObservation({
+        span_id: "obs-xyz",
+        trace_id: "trace-abc",
+        project_id: projectId,
+        environment: "production",
+      });
+      const deps = createMockProcessorDeps({
+        downloadObservationFromS3: vi
+          .fn()
+          .mockResolvedValue(JSON.stringify(observation)),
+      });
+
+      await processEval({
+        event: ruleEvent,
+        executionType: EvalTemplateType.LLM_AS_JUDGE,
+        deps,
+      });
+
+      expect(prisma.registryModel.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "registry-entry-1", projectId },
+        }),
+      );
+      expect(runLLMAsJudgeEvaluation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          template: expect.objectContaining({
+            provider: "followed-provider",
+            model: "followed-model",
+            modelParams: { temperature: 0.1 },
+          }),
         }),
       );
     });

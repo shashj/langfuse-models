@@ -160,11 +160,23 @@ export async function removeRegistryModel(params: {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2003"
     ) {
-      const referencingPrompts = await prisma.prompt.count({
-        where: { projectId, registryModelId: id },
-      });
+      const [referencingPrompts, referencingEvaluatorVersions] =
+        await Promise.all([
+          prisma.prompt.count({ where: { projectId, registryModelId: id } }),
+          prisma.evaluatorVersion.count({
+            where: { registryModelId: id, evaluator: { projectId } },
+          }),
+        ]);
+      const users = [
+        referencingPrompts > 0
+          ? `${referencingPrompts} prompt version${referencingPrompts === 1 ? "" : "s"}`
+          : null,
+        referencingEvaluatorVersions > 0
+          ? `${referencingEvaluatorVersions} evaluator version${referencingEvaluatorVersions === 1 ? "" : "s"}`
+          : null,
+      ].filter((user) => user !== null);
       throw new LangfuseConflictError(
-        `This model is used by ${referencingPrompts} prompt version${referencingPrompts === 1 ? "" : "s"}. A prompt version cannot be edited, so mark the model as deprecated instead: it stays on those versions and is no longer offered for new ones.`,
+        `This model is used by ${users.join(" and ")}. A prompt or evaluator version cannot be edited, so mark the model as deprecated instead: it stays on those versions and is no longer offered for new ones.`,
       );
     }
     throw error;
