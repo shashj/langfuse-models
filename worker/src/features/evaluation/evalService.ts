@@ -37,7 +37,6 @@ import {
   buildEvalExecutionData,
   EvaluatorBlockSource,
   executeLlmEvaluator,
-  resolveFollowedRegistryModel,
   type CodeEvalScoreWithName,
   type EvaluatorLlmErrorClassification,
   type ExtractedVariable,
@@ -1369,16 +1368,10 @@ async function resolveTraceExecution(params: {
   if (rule.status !== JobConfigState.ACTIVE || evaluator.blockedAt) {
     return { type: "cancelled" as const, reason: "rule-not-executable" };
   }
-  const storedVersion = evaluator.versions[0];
-  if (!storedVersion?.prompt || !storedVersion.outputDefinition) {
+  const version = evaluator.versions[0];
+  if (!version?.prompt || !version.outputDefinition) {
     return { type: "cancelled" as const, reason: "version-unavailable" };
   }
-  // A version that follows a registry model runs on the entry's current values.
-  const version = await resolveFollowedRegistryModel({
-    prisma,
-    projectId: evaluator.projectId,
-    version: storedVersion,
-  });
 
   const config = {
     id: rule.id,

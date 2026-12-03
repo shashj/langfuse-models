@@ -61,8 +61,6 @@ const LlmEvaluatorDefinitionSchema = EvaluatorVersionBaseSchema.extend({
   provider: z.string().nullable(),
   model: z.string().nullable(),
   modelParams: ZodModelConfig.nullable(),
-  /** The registry model this version follows; null when it runs on its own copy. */
-  registryModelId: z.string().nullable().optional(),
   vars: z.array(z.string()),
   outputDefinition: PersistedEvalOutputDefinitionSchema,
 });
@@ -86,8 +84,6 @@ const DecisionModelEvaluatorDefinitionSchema =
     questions: DecisionModelQuestionsSchema,
     provider: z.string().min(1),
     model: z.string().min(1),
-    /** The registry model this version follows; null when it runs on its own copy. */
-    registryModelId: z.string().nullable().optional(),
     vars: z.array(DecisionModelStateKeySchema),
   });
 
@@ -101,8 +97,6 @@ export const EvaluatorModelConfigSchema = z.object({
   provider: z.string().min(1),
   model: z.string().min(1),
   modelParams: ZodModelConfig.nullable().optional(),
-  /** Follow this registry model: the evaluator then runs on the entry as it is when it runs. */
-  registryModelId: z.string().min(1).nullable().optional(),
 });
 
 const LlmEvaluatorDefinitionInputSchema = EvaluatorVersionBaseSchema.extend({
@@ -115,11 +109,7 @@ const LlmEvaluatorDefinitionInputSchema = EvaluatorVersionBaseSchema.extend({
 const DecisionModelEvaluatorDefinitionInputSchema = z.object({
   type: z.literal(EvalTemplateType.DECISION_MODEL),
   questions: DecisionModelQuestionsSchema,
-  modelConfig: EvaluatorModelConfigSchema.pick({
-    provider: true,
-    model: true,
-    registryModelId: true,
-  }),
+  modelConfig: EvaluatorModelConfigSchema.pick({ provider: true, model: true }),
   /** The state: one entry per key. Required, unlike LLM judges. */
   variableMapping: observationVariableMappingList.min(1),
 });
@@ -140,9 +130,6 @@ export const EvaluatorDefinitionInputSchema = z
           questions: definition.questions,
           provider: definition.modelConfig.provider,
           model: definition.modelConfig.model,
-          ...(definition.modelConfig.registryModelId
-            ? { registryModelId: definition.modelConfig.registryModelId }
-            : {}),
           vars: definition.variableMapping.map(
             ({ templateVariable }) => templateVariable,
           ),
@@ -155,9 +142,6 @@ export const EvaluatorDefinitionInputSchema = z
           provider: definition.modelConfig?.provider ?? null,
           model: definition.modelConfig?.model ?? null,
           modelParams: definition.modelConfig?.modelParams ?? null,
-          ...(definition.modelConfig?.registryModelId
-            ? { registryModelId: definition.modelConfig.registryModelId }
-            : {}),
           vars: [
             ...new Set(
               definition.promptMessages.flatMap(({ content }) =>

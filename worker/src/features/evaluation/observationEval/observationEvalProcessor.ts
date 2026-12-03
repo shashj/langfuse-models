@@ -9,7 +9,6 @@ import {
   logger,
   recordIncrement,
   buildEvalExecutionData,
-  resolveFollowedRegistryModel,
   type ExtractedVariable,
 } from "@langfuse/shared/src/server";
 import { isEvalTargetEnvironmentAllowed } from "../isEvalTargetEnvironmentAllowed";
@@ -685,7 +684,7 @@ type ResolvedEvaluationRule = Prisma.EvaluationRuleGetPayload<object>;
  * the one condition that survives the resolution query: it is state on rows
  * that do exist.
  */
-async function buildV2Execution(params: {
+function buildV2Execution(params: {
   rule: ResolvedEvaluationRule | null;
   assignment: {
     id?: string;
@@ -698,16 +697,10 @@ async function buildV2Execution(params: {
   if (evaluator.blockedAt) {
     return { type: "cancelled" as const, reason: "evaluator-blocked" };
   }
-  const storedVersion = evaluator.versions[0];
-  if (!storedVersion) {
+  const version = evaluator.versions[0];
+  if (!version) {
     return { type: "cancelled" as const, reason: "version-missing" };
   }
-  // A version that follows a registry model runs on the entry's current values.
-  const version = await resolveFollowedRegistryModel({
-    prisma,
-    projectId: evaluator.projectId,
-    version: storedVersion,
-  });
   const organizationId = evaluator.project.orgId;
   // TODO: a transcript code eval is not supported yet. Its empty mapping should be threads.
   const variableMapping =

@@ -34,12 +34,7 @@ function getModelInfo(
         projectId={projectId}
         provider={version.provider}
         model={version.model}
-        modelParams={
-          version.type === EvalTemplateTypeEnum.DECISION_MODEL
-            ? undefined
-            : version.modelParams
-        }
-        followsRegistry={Boolean(version.registryModelId)}
+        modelParams={version.modelParams}
       />
     );
   }
