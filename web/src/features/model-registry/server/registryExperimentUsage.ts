@@ -1,9 +1,7 @@
-import { z } from "zod";
-
 import { prisma } from "@langfuse/shared/src/db";
 import {
-  convertDateToClickhouseDateTime,
-  queryClickhouse,
+  getExperimentModelGroups,
+  type ExperimentModelGroupRow,
 } from "@langfuse/shared/src/server";
 
 import { resolveRegistryModelForRun } from "@/src/features/model-registry/resolveRunModel";
@@ -13,52 +11,12 @@ import {
 } from "@/src/features/model-registry/server/usageCache";
 import { type RegistryExperimentUsage } from "@/src/features/model-registry/usage";
 
-// One row per distinct model an experiment ran on, not per experiment. An empty string means
-// the run did not record that key.
-const ModelGroups = z.array(
-  z.object({
-    provider: z.string(),
-    model: z.string(),
-    registryModelId: z.string(),
-    experiments: z.coerce.number(),
-    datasetIds: z.array(z.string()),
-    lastRun: z.coerce.date(),
-  }),
-);
-
-const EXPERIMENT_GROUPS_QUERY = `
-  SELECT
-    metadata['provider'] AS provider,
-    metadata['model'] AS model,
-    metadata['registry_model_id'] AS registryModelId,
-    count() AS experiments,
-    groupUniqArray(datasetId) AS datasetIds,
-    max(startedAt) AS lastRun
-  FROM (
-    SELECT
-      experiment_id,
-      any(experiment_dataset_id) AS datasetId,
-      anyIf(
-        mapFromArrays(experiment_metadata_names, experiment_metadata_values),
-        notEmpty(experiment_metadata_names)
-      ) AS metadata,
-      min(start_time) AS startedAt
-    FROM events_core
-    WHERE project_id = {projectId: String}
-      AND experiment_id != ''
-      AND start_time >= {from: DateTime64(3)}
-      AND start_time <= {to: DateTime64(3)}
-    GROUP BY experiment_id
-  )
-  GROUP BY provider, model, registryModelId
-`;
-
 type Entry = { id: string; provider: string; modelId: string };
 
 /** Matches each recorded model group to a registry entry and adds up the counts per entry. */
 function attributeExperiments(
   entries: readonly Entry[],
-  groups: z.infer<typeof ModelGroups>,
+  groups: ExperimentModelGroupRow[],
 ): Record<string, RegistryExperimentUsage> {
   const datasetsByEntry = new Map<string, Set<string>>();
   const usage: Record<string, RegistryExperimentUsage> = Object.fromEntries(
@@ -139,18 +97,9 @@ export async function getRegistryExperimentUsage(params: {
     projectId,
     inputs: { from, to, entries },
     compute: async () => {
-      const groups = ModelGroups.parse(
-        await queryClickhouse({
-          // Every event of an experiment carries its metadata, as the Experiments page reads it.
-          query: EXPERIMENT_GROUPS_QUERY,
-          params: {
-            projectId,
-            from: convertDateToClickhouseDateTime(from),
-            to: convertDateToClickhouseDateTime(to),
-          },
-          tags: { route: "modelRegistry.experimentUsage", projectId },
-        }),
-      );
+      // One row per distinct model an experiment ran on, not per experiment. An empty string
+      // means the run did not record that key.
+      const groups = await getExperimentModelGroups({ projectId, from, to });
       return attributeExperiments(entries, groups);
     },
   });

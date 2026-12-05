@@ -554,6 +554,13 @@ export { getBlobStorageByProjectIdAndEntityIds } from "./repositories/blobStorag
 export { getBlobStorageByProjectIdAndTraceIds } from "./repositories/blobStorageLog";
 export { type EnvironmentFilterProps } from "./repositories/environments";
 export { getEnvironmentsForProject } from "./repositories/environments";
+export {
+  getExperimentModelGroups,
+  getGenerationUsageByPricingModel,
+  type ExperimentModelGroupRow,
+  type GenerationUsageRow,
+  type RegistryUsageSource,
+} from "./repositories/registry-usage";
 export { getActionByIdWithSecrets } from "./repositories/automation-repository";
 export { getActionById } from "./repositories/automation-repository";
 export { type TriggerDomainWithActions } from "./repositories/automation-repository";
