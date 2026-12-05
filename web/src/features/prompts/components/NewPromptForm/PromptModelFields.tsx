@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useFormContext } from "react-hook-form";
 
-import { AsyncSelectInput } from "@/src/components/design-system/AsyncSelectInput/AsyncSelectInput";
+import { ControlledSelectInput } from "@/src/components/design-system/fields/ControlledSelectInput/ControlledSelectInput";
 import { Form } from "@/src/components/design-system/Form/Form";
 import { useDebounce } from "@/src/hooks/useDebounce";
 import { api } from "@/src/utils/api";
@@ -15,6 +15,7 @@ import { promptModelOptions } from "./promptModelOptions";
 export function PromptModelFields({ projectId }: { projectId: string }) {
   const { control, watch } = useFormContext<PromptModelFormValues>();
   const selectedId = watch("registryModelId") ?? NO_MODEL;
+  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const applyQuery = useDebounce(setQuery, 300);
@@ -61,8 +62,9 @@ export function PromptModelFields({ projectId }: { projectId: string }) {
         description="The model this prompt version is meant to run on. Manage models on the Models page."
       >
         {(field) => (
-          <AsyncSelectInput<string>
+          <ControlledSelectInput<string>
             id={field.id}
+            openState={{ open, onOpenChange: setOpen }}
             value={{ value: field.value ?? NO_MODEL, label: selectedLabel }}
             onValueChange={(option) => field.onChange(option.value)}
             onBlur={field.onBlur}

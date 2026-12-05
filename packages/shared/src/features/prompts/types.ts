@@ -15,6 +15,10 @@ import {
   PROMPT_LABEL_MAX_LENGTH,
   PROMPT_LABEL_REGEX,
   PROMPT_LABEL_REGEX_ERROR,
+  PROMPT_LABELS_MAX_COUNT,
+  PROMPT_LABELS_MAX_COUNT_ERROR,
+  PROMPT_TAGS_MAX_COUNT,
+  PROMPT_TAGS_MAX_COUNT_ERROR,
 } from "./constants";
 import {
   PromptChatMessageSchema,
@@ -59,13 +63,21 @@ const PromptModelResponseSchema = z.object({
     .nullish(),
 });
 
+export const PromptTagListSchema = z
+  .array(z.string())
+  .max(PROMPT_TAGS_MAX_COUNT, PROMPT_TAGS_MAX_COUNT_ERROR);
+
+const CreatePromptLabelListSchema = z
+  .array(PromptLabelSchema)
+  .max(PROMPT_LABELS_MAX_COUNT, PROMPT_LABELS_MAX_COUNT_ERROR);
+
 const BaseCreateTextPromptSchema = z.object({
   name: PromptNameSchema,
-  labels: z.array(PromptLabelSchema).default([]),
+  labels: CreatePromptLabelListSchema.default([]),
   type: z.literal(PromptType.Text).optional(),
   prompt: z.string(),
   config: jsonSchema.nullable().default({}),
-  tags: z.array(z.string()).nullish(),
+  tags: PromptTagListSchema.nullish(),
 });
 
 const LegacyCreateTextPromptSchema = BaseCreateTextPromptSchema;
@@ -77,11 +89,11 @@ export const CreateTextPromptSchema = BaseCreateTextPromptSchema.extend({
 
 const BaseCreateChatPromptSchema = z.object({
   name: PromptNameSchema,
-  labels: z.array(PromptLabelSchema).default([]),
+  labels: CreatePromptLabelListSchema.default([]),
   type: z.literal(PromptType.Chat),
   prompt: z.array(PromptChatMessageSchema),
   config: jsonSchema.nullable().default({}),
-  tags: z.array(z.string()).nullish(),
+  tags: PromptTagListSchema.nullish(),
 });
 
 const LegacyCreateChatPromptSchema = BaseCreateChatPromptSchema;

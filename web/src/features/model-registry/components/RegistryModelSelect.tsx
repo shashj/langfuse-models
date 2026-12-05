@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { AsyncSelectInput } from "@/src/components/design-system/AsyncSelectInput/AsyncSelectInput";
+import { ControlledSelectInput } from "@/src/components/design-system/fields/ControlledSelectInput/ControlledSelectInput";
 import { getRegistryModelOptionLabel } from "@/src/features/model-registry/registryModelOption";
 import {
   type CapabilityKey,
@@ -34,6 +34,7 @@ export function RegistryModelSelect({
   requiredCapability?: CapabilityKey;
   disabled?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const applyQuery = useDebounce(setQuery, 300);
@@ -68,8 +69,9 @@ export function RegistryModelSelect({
   );
 
   return (
-    <AsyncSelectInput<string>
+    <ControlledSelectInput<string>
       id={id}
+      openState={{ open, onOpenChange: setOpen }}
       disabled={disabled}
       value={
         value

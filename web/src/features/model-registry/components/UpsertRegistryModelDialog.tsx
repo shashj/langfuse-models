@@ -5,8 +5,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 import { Dialog } from "@/src/components/design-system/Dialog/Dialog";
 import { Form } from "@/src/components/design-system/Form/Form";
-import { AsyncSelectInput } from "@/src/components/design-system/AsyncSelectInput/AsyncSelectInput";
-import { MultiSelectTagInput } from "@/src/components/design-system/MultiSelectTagInput/MultiSelectTagInput";
+import { ControlledSelectInput } from "@/src/components/design-system/fields/ControlledSelectInput/ControlledSelectInput";
+import { MultiSelectTagInput } from "@/src/components/design-system/fields/MultiSelectTagInput/MultiSelectTagInput";
 import { CodeMirrorEditor } from "@/src/components/editor/CodeMirrorEditor";
 import {
   CAPABILITY_STATES,
@@ -157,6 +157,7 @@ export function UpsertRegistryModelDialog({
 
   // There are hundreds of model definitions, so the list is searched on the server. A search
   // that only filtered the first page would never reach definitions further down the alphabet.
+  const [pricingOpen, setPricingOpen] = useState(false);
   const [pricingSearch, setPricingSearch] = useState("");
   const [pricingQuery, setPricingQuery] = useState("");
   const applyPricingQuery = useDebounce(setPricingQuery, 300);
@@ -413,8 +414,9 @@ export function UpsertRegistryModelDialog({
             description="The model definition that prices this model. Automatic uses the one that matches the model ID, as Langfuse does for a generation. Pick one to override it."
           >
             {(field) => (
-              <AsyncSelectInput<string>
+              <ControlledSelectInput<string>
                 id={field.id}
+                openState={{ open: pricingOpen, onOpenChange: setPricingOpen }}
                 value={selectedPricing}
                 onValueChange={(option) => {
                   setSelectedPricing(option);

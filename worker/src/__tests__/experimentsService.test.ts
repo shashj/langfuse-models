@@ -636,7 +636,6 @@ describe("experiment processing integration", () => {
     //       validKey: true,
     //       scope: expect.objectContaining({
     //         projectId: projectId,
-    //         accessLevel: "project",
     //       }),
     //     }),
     //   }),

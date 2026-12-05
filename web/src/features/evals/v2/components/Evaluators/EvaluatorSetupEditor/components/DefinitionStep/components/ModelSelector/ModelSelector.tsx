@@ -1,6 +1,5 @@
 import type { LLMAdapter } from "@langfuse/shared";
 import { useState } from "react";
-import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
 import { PopoverTrigger } from "@/src/components/ui/popover";
@@ -14,7 +13,10 @@ import {
   isJudgeModelAvailable,
   type JudgeModel,
 } from "@/src/features/evals/v2/judgeModel";
-import type { EvaluatorSetupStore } from "@/src/features/evals/v2/store/evaluatorSetupStore/evaluatorSetupStore";
+import {
+  useEvaluatorSetupStore,
+  useEvaluatorSetupStoreApi,
+} from "@/src/features/evals/v2/store/evaluatorSetupStore/EvaluatorSetupStoreProvider";
 import { useEvalOnboardingAnalytics } from "@/src/features/evals/v2/contexts/EvalOnboardingAnalyticsProvider";
 import { registryEntryToJudgeSelection } from "@/src/features/evals/v2/fns/evaluators/registryEntryToJudgeSelection";
 import { FollowRegistryModelSwitch } from "@/src/features/model-registry/components/FollowRegistryModelSwitch";
@@ -29,7 +31,6 @@ import { api } from "@/src/utils/api";
 
 export function ModelSelector({
   projectId,
-  store,
   defaultModel,
   providerGroups,
   providerAdapters,
@@ -39,7 +40,6 @@ export function ModelSelector({
   onSetProjectDefault,
 }: {
   projectId: string;
-  store: EvaluatorSetupStore;
   defaultModel: JudgeModel | null;
   providerGroups: Array<[string, string[]]>;
   providerAdapters: Record<string, LLMAdapter>;
@@ -61,6 +61,7 @@ export function ModelSelector({
       modelMode,
     });
   };
+  const store = useEvaluatorSetupStoreApi();
   // A newly chosen model starts from its registry entry's default parameters. The registry has
   // an entry for every model a connection offers, so there is nothing else to pick.
   const applyRegistryDefaults = async (model: JudgeModel) => {
@@ -77,8 +78,7 @@ export function ModelSelector({
       .getState()
       .actions.configureModel(selection.model, selection.modelParams);
   };
-  const state = useStore(
-    store,
+  const state = useEvaluatorSetupStore(
     useShallow((state) => ({
       open: state.modelPickerOpen,
       mode: state.modelMode,
