@@ -24,7 +24,11 @@ const CreateEvaluatorWithoutProjectSchema = CreateEvaluatorSchema.omit({
   projectId: true,
 });
 
-export const McpEvaluatorModelConfigSchema = EvaluatorModelConfigSchema.extend({
+// MCP evaluators always run on a copy of the model. Following a registry model needs a union
+// type, which MCP tool inputs cannot express.
+export const McpEvaluatorModelConfigSchema = EvaluatorModelConfigSchema.omit({
+  registryModelId: true,
+}).extend({
   modelParams: z
     .object({
       max_tokens: z.number().optional(),

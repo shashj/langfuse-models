@@ -1,9 +1,7 @@
-import { z } from "zod";
-
 import { prisma } from "@langfuse/shared/src/db";
 import {
-  convertDateToClickhouseDateTime,
-  queryClickhouse,
+  getGenerationUsageByPricingModel,
+  type RegistryUsageSource,
 } from "@langfuse/shared/src/server";
 
 import {
@@ -16,52 +14,6 @@ import {
   readThroughUsageCache,
 } from "@/src/features/model-registry/server/usageCache";
 import { type RegistryModelUsage } from "@/src/features/model-registry/usage";
-
-const UsageQueryResult = z.array(
-  z.object({
-    pricingModelId: z.string(),
-    providedModelName: z.string(),
-    lastUsed: z.coerce.date(),
-    generations: z.coerce.number(),
-  }),
-);
-
-/**
- * Where generations and embeddings are read from. Langfuse v4 writes them only to the events tables, so a v4
- * user must read `events_core`. The legacy `observations` table stays empty for that data.
- */
-export type RegistryUsageSource = "events" | "observations";
-
-const USAGE_QUERY: Record<RegistryUsageSource, string> = {
-  observations: `
-      SELECT
-        internal_model_id AS pricingModelId,
-        ifNull(provided_model_name, '') AS providedModelName,
-        MAX(start_time) AS lastUsed,
-        uniqExact(id) AS generations
-      FROM observations
-      WHERE project_id = {projectId: String}
-        AND type IN ('GENERATION', 'EMBEDDING')
-        AND start_time >= {from: DateTime64(3)}
-        AND start_time <= {to: DateTime64(3)}
-        AND internal_model_id IN ({pricingModelIds: Array(String)})
-      GROUP BY pricingModelId, providedModelName
-    `,
-  events: `
-      SELECT
-        model_id AS pricingModelId,
-        provided_model_name AS providedModelName,
-        MAX(start_time) AS lastUsed,
-        uniqExact(span_id) AS generations
-      FROM events_core
-      WHERE project_id = {projectId: String}
-        AND type IN ('GENERATION', 'EMBEDDING')
-        AND start_time >= {from: DateTime64(3)}
-        AND start_time <= {to: DateTime64(3)}
-        AND model_id IN ({pricingModelIds: Array(String)})
-      GROUP BY pricingModelId, providedModelName
-    `,
-};
 
 /**
  * Generation usage per registry model of the project, keyed by registry id.
@@ -115,20 +67,17 @@ export async function getRegistryModelUsage(params: {
     projectId,
     inputs: { source, from, to, entries },
     compute: async () => {
-      const generations = await queryClickhouse({
-        query: USAGE_QUERY[source],
-        params: {
-          projectId,
-          pricingModelIds,
-          from: convertDateToClickhouseDateTime(from),
-          to: convertDateToClickhouseDateTime(to),
-        },
-        tags: { route: "modelRegistry.usage", projectId },
+      const generations = await getGenerationUsageByPricingModel({
+        projectId,
+        source,
+        pricingModelIds,
+        from,
+        to,
       });
 
       return attributeUsage({
         entries,
-        rows: UsageQueryResult.parse(generations) satisfies UsageRow[],
+        rows: generations satisfies UsageRow[],
       });
     },
   });

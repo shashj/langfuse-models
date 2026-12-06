@@ -13,6 +13,7 @@ import {
   COMMIT_MESSAGE_MAX_LENGTH,
   ZodModelConfig,
   PROMPT_NAME_MAX_LENGTH,
+  PromptTagListSchema,
 } from "@langfuse/shared";
 import { createPromptForApi } from "@/src/features/prompts/server/prompt-api-service";
 import { buildPromptUrl } from "@langfuse/shared/src/server";
@@ -80,7 +81,7 @@ const CreateTextPromptInputSchema = z.object({
   prompt: z.string(),
   labels: ParamCreatePromptLabels,
   config: z.record(z.string(), z.any()).optional(),
-  tags: z.array(z.string()).optional(),
+  tags: PromptTagListSchema.optional(),
   commitMessage: z.string().max(COMMIT_MESSAGE_MAX_LENGTH).optional(),
   registryModelId: z.string().optional(),
   modelParams: ZodModelConfig.optional(),

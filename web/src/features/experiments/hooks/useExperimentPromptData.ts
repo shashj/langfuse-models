@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-use-before-define */
 import { useMemo } from "react";
 import { api } from "@/src/utils/api";
 import { type UseFormReturn } from "react-hook-form";
@@ -25,6 +24,25 @@ export type ExperimentPromptModelConfig = {
   model: string;
   /** Parameters of the prompt's registry model, with the prompt's overrides applied. */
   params?: ModelConfig;
+};
+
+const PromptConfigSchema = ZodModelConfig.extend({
+  provider: z.string().min(1).optional(),
+  model: z.string().min(1),
+});
+
+const getPromptModelConfig = (
+  config: unknown,
+): ExperimentPromptModelConfig | null => {
+  const parsedConfig = PromptConfigSchema.safeParse(config);
+
+  if (!parsedConfig.success) return null;
+
+  const { provider, model } = parsedConfig.data;
+  return {
+    ...(provider ? { provider } : {}),
+    model,
+  };
 };
 
 export function useExperimentPromptData({
@@ -123,22 +141,3 @@ export function useExperimentPromptData({
     selectedPromptChars,
   };
 }
-
-const PromptConfigSchema = ZodModelConfig.extend({
-  provider: z.string().min(1).optional(),
-  model: z.string().min(1),
-});
-
-const getPromptModelConfig = (
-  config: unknown,
-): ExperimentPromptModelConfig | null => {
-  const parsedConfig = PromptConfigSchema.safeParse(config);
-
-  if (!parsedConfig.success) return null;
-
-  const { provider, model } = parsedConfig.data;
-  return {
-    ...(provider ? { provider } : {}),
-    model,
-  };
-};

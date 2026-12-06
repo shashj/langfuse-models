@@ -65,7 +65,7 @@ function RegistryModelDetails({
   return (
     <div className="flex flex-col gap-1.5">
       <div>
-        <p className="font-medium">{data.displayName}</p>
+        <p className="font-bold">{data.displayName}</p>
         <p className="text-muted-foreground text-xs">
           {data.provider} · {data.modelId}
         </p>
