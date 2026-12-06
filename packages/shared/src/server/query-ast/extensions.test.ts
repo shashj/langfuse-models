@@ -83,6 +83,7 @@ import {
   uniq,
   uniqCombined,
   uniqCombinedIf,
+  uniqExact,
   uniqIf,
   useFinal,
   withFill,
@@ -1020,6 +1021,9 @@ describe("64-bit results", () => {
     expectTypeOf(
       uniqCombinedIf(eb.ref("e.trace_id"), isError).expressionType,
     ).toEqualTypeOf<number | undefined>();
+    expectTypeOf(uniqExact(eb.ref("e.trace_id")).expressionType).toEqualTypeOf<
+      number | undefined
+    >();
     expectTypeOf(
       cityHash64(eb.ref("e.trace_id"), eb.ref("e.span_id")).expressionType,
     ).toEqualTypeOf<number | undefined>();
