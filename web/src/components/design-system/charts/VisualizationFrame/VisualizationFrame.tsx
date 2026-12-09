@@ -1,9 +1,9 @@
 import { clsx } from "clsx";
 import { cva } from "class-variance-authority";
+import Link from "next/link";
 import { useEffect, useState, type ComponentProps } from "react";
 import { SLOW_QUERY_HINT_TEXT, truncate } from "@langfuse/shared";
 import { Tooltip } from "../../Tooltip/Tooltip";
-import { TextLink } from "../../TextLink/TextLink";
 import { ExpandToggle } from "../../ExpandToggle/ExpandToggle";
 import { useFitRowCount } from "./useFitRowCount";
 import { LineChart } from "../LineChart/LineChart";
@@ -571,11 +571,14 @@ function DataTableContent({
                           }
                         >
                           {cell.href ? (
-                            <TextLink
-                              path={cell.href}
-                              value={String(text)}
-                              title={cell.title}
-                            />
+                            <Link
+                              className="text-link hover:text-link-hover font-bold"
+                              href={cell.href}
+                              title={cell.title ?? String(text)}
+                              prefetch={false}
+                            >
+                              {text}
+                            </Link>
                           ) : (
                             text
                           )}

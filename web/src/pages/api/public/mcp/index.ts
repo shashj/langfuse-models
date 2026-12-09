@@ -19,7 +19,7 @@
  * the transport layer needs direct response control for both JSON and SSE responses.
  * Error handling, header validation, and CORS are implemented in this route layer.
  *
- * Authentication: BasicAuth (Public Key:Secret Key) - LF-1927
+ * Authentication: BasicAuth (Project ID:Secret Key) - LF-1927
  * Resources: Added in LF-1928
  * Tools: Added in LF-1929
  */
@@ -41,6 +41,8 @@ import {
 } from "@/src/features/public-api/server/enforceAuth";
 import { IN_APP_AGENT_MCP_TOOL_OVERRIDE_HEADER } from "@langfuse/shared/in-app-agent";
 import { InAppAgentMcpRunOverrideSchema } from "@langfuse/shared/in-app-agent/server/mcpPolicy";
+import { prisma } from "@langfuse/shared/src/db";
+import { authorizeHaloAutomationTools } from "@langfuse/shared/in-app-agent/server/automationExecution";
 
 /**
  * MCP API Route Handler
@@ -49,7 +51,7 @@ import { InAppAgentMcpRunOverrideSchema } from "@langfuse/shared/in-app-agent/se
  *
  * Request flow:
  * 1. Validate Host/Origin headers and handle CORS
- * 2. Authenticate request using BasicAuth (Public Key:Secret Key)
+ * 2. Authenticate request using BasicAuth (Project ID:Secret Key)
  * 3. Check rate limits
  * 4. Extract ServerContext from authenticated API key
  * 5. Create fresh MCP server instance with context in closures
@@ -124,14 +126,16 @@ export default async function handler(
       return rateLimitCheck.sendRestResponseIfLimited(res);
     }
 
-    // Build ServerContext from authenticated scope. In-app-agent keys need a
-    // run override for mutating tools; read-only tools remain available
-    // without it via their MCP readOnlyHint annotation.
+    const credentialContext = await resolveMcpCredentialContext(req, {
+      projectId: scope.projectId,
+      apiKeyId: scope.apiKeyId,
+      isInAppAgentKey: scope.isInAppAgentKey,
+    });
     const context: ServerContext = {
       projectId: scope.projectId,
       orgId: scope.orgId,
       userId: undefined, // API keys don't have associated users
-      apiKeyId: scope.apiKeyId,
+      ...credentialContext,
       publicKey: scope.publicKey,
       plan: scope.plan,
       rateLimitOverrides: scope.rateLimitOverrides,
@@ -141,7 +145,6 @@ export default async function handler(
         req.headers,
         req.socket.remoteAddress,
       ),
-      inAppAgent: getInAppAgentContext(req, scope.isInAppAgentKey),
       auth: ctx,
     };
 
@@ -201,6 +204,91 @@ export default async function handler(
       });
     }
   }
+}
+
+async function resolveMcpCredentialContext(
+  req: NextApiRequest,
+  scope: Pick<ServerContext, "projectId" | "apiKeyId"> & {
+    isInAppAgentKey?: boolean;
+  },
+): Promise<Pick<ServerContext, "apiKeyId" | "inAppAgent">> {
+  const { projectId, apiKeyId, isInAppAgentKey } = scope;
+  if (!isInAppAgentKey) return { apiKeyId };
+  if (!apiKeyId) throw new ForbiddenError("Missing Halo credential identity.");
+
+  const interactiveKey = await prisma.apiKey.findFirst({
+    where: { id: apiKeyId, projectId, createdByUserId: { not: null } },
+    select: { id: true },
+  });
+  if (interactiveKey) {
+    return { apiKeyId, inAppAgent: getInAppAgentContext(req, isInAppAgentKey) };
+  }
+
+  const run = await prisma.inAppAgentRun.findFirst({
+    where: {
+      projectId,
+      mcpApiKeyId: apiKeyId,
+      haloAutomationRun: { isNot: null },
+    },
+    select: {
+      haloAutomationRun: {
+        select: {
+          id: true,
+          automationId: true,
+          automation: {
+            select: {
+              createdByUserId: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  const occurrence = run?.haloAutomationRun;
+  if (!occurrence) {
+    throw new ForbiddenError("The Halo automation credential is inactive.");
+  }
+
+  return {
+    // Audit records use the durable automation identity, not the temporary key.
+    apiKeyId: `halo-automation:${occurrence.automationId}`,
+    inAppAgent: await getHaloAutomationContext(projectId, occurrence),
+  };
+}
+
+async function getHaloAutomationContext(
+  projectId: string,
+  run: {
+    id: string;
+    automationId: string;
+    automation: {
+      createdByUserId: string | null;
+    };
+  },
+): Promise<ServerContext["inAppAgent"]> {
+  const getAllowedTools = () =>
+    authorizeHaloAutomationTools(prisma, projectId, run.id);
+  const allowedToolNames = await getAllowedTools();
+  const ownerId = run.automation.createdByUserId;
+  return {
+    permissions: "automation",
+    automationId: run.automationId,
+    owner: ownerId
+      ? await prisma.user.findUnique({
+          where: { id: ownerId },
+          select: { id: true, v4BetaEnabled: true },
+        })
+      : null,
+    allowedToolNames,
+    assertToolAccess: async (name) => {
+      const allowedTools: ReadonlySet<string> = await getAllowedTools();
+      if (!allowedTools.has(name)) {
+        throw new ForbiddenError(
+          "The Halo automation is not authorized for this tool.",
+        );
+      }
+    },
+  };
 }
 
 export function getInAppAgentContext(
