@@ -10,7 +10,7 @@ import {
 } from "@/src/features/llm-api-key/types";
 import { getConnectionAvailableModels } from "@/src/features/llm-api-key/availableModels";
 import { syncRegistryFromConnections } from "@/src/features/model-registry/server/syncRegistryFromConnections";
-import { decisionModelsByProvider } from "@/src/features/evals/v2/fns/evaluators/preferredDecisionModel";
+import { decisionModelsByProvider } from "@/src/features/evals/v2/fns/evaluators/decisionModelsByProvider";
 import {
   BEDROCK_USE_DEFAULT_CREDENTIALS,
   BedrockConfigSchema,

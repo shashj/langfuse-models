@@ -60,11 +60,10 @@ import { useFormPersistence } from "@/src/hooks/useFormPersistence";
 
 type NewPromptFormProps = {
   initialPrompt?: Prompt | null;
-  onFormSuccess?: () => void;
 };
 
 export const NewPromptForm: React.FC<NewPromptFormProps> = (props) => {
-  const { onFormSuccess, initialPrompt } = props;
+  const { initialPrompt } = props;
   const projectId = useProjectIdFromURL();
   const [shouldLoadPlaygroundCache] = useQueryParam("loadPlaygroundCache");
   const [folderPath] = useQueryParam("folder");
@@ -203,7 +202,6 @@ export const NewPromptForm: React.FC<NewPromptFormProps> = (props) => {
       .mutateAsync(newPrompt)
       .then((newPrompt) => {
         clearDraft();
-        onFormSuccess?.();
         form.reset();
         if ("name" in newPrompt) {
           router.push(getPromptDetailHref(projectId, newPrompt.name));
