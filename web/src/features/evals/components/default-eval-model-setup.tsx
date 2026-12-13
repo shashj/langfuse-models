@@ -265,11 +265,9 @@ export function DefaultEvalModelSetup({
 export function InlineDefaultEvalModelSetup({
   projectId,
   onSuccess,
-  submitLabel = "Save",
 }: {
   projectId: string;
   onSuccess?: () => void;
-  submitLabel?: string;
 }) {
   const setup = useDefaultEvalModelSetup({
     projectId,
@@ -299,7 +297,7 @@ export function InlineDefaultEvalModelSetup({
           disabled={!setup.hasWriteAccess || !setup.modelParams.provider.value}
           onClick={setup.executeUpsertMutation}
         >
-          {submitLabel}
+          Save and continue
         </Button>
       </div>
     </>
