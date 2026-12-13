@@ -283,7 +283,6 @@ export const ModelParameters: React.FC<ModelParamsContext> = ({
             value={modelParams.provider.value}
             options={availableProviders}
             updateModelParam={updateModelParamValue}
-            layout="vertical"
           />
           <ModelParamsSelect
             title="Model name"
@@ -293,7 +292,6 @@ export const ModelParameters: React.FC<ModelParamsContext> = ({
             options={[...new Set(availableModels)]}
             updateModelParam={updateModelParamValue}
             modelParamsDescription={modelParamsDescription}
-            layout="vertical"
           />
           {registryBadge}
         </div>
@@ -390,7 +388,6 @@ type ModelParamsSelectProps = {
   updateModelParam: ModelParamsContext["updateModelParamValue"];
   disabled?: boolean;
   modelParamsDescription?: string;
-  layout?: "vertical" | "compact";
 };
 const ModelParamsSelect = ({
   title,
@@ -400,7 +397,6 @@ const ModelParamsSelect = ({
   updateModelParam,
   disabled,
   modelParamsDescription,
-  layout = "vertical",
 }: ModelParamsSelectProps) => {
   const providerSelect = useAddLlmConnectionSelect();
 
@@ -427,42 +423,6 @@ const ModelParamsSelect = ({
     />
   );
 
-  // Compact layout - simplified, space-efficient (no individual labels)
-  if (layout === "compact") {
-    return (
-      <div className="space-y-1">
-        <Select
-          open={providerSelect.selectOpen}
-          onOpenChange={providerSelect.setSelectOpen}
-          disabled={disabled}
-          onValueChange={handleValueChange}
-          value={value}
-        >
-          <SelectTrigger className="h-8">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((option) => (
-              <SelectItem value={option} key={option}>
-                {option}
-              </SelectItem>
-            ))}
-            <AddLlmConnectionSelectAction
-              onOpen={providerSelect.openConnectionDialog}
-            />
-          </SelectContent>
-        </Select>
-        {connectionDialog}
-        {modelParamsDescription ? (
-          <FormDescription className="mt-1 text-xs">
-            {modelParamsDescription}
-          </FormDescription>
-        ) : undefined}
-      </div>
-    );
-  }
-
-  // Vertical layout (default) - existing behavior
   return (
     <div className="flex items-center gap-4">
       <div className="w-24 shrink-0">

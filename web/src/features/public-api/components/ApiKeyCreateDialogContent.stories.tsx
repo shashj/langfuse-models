@@ -1,22 +1,24 @@
 /* eslint-disable @typescript-eslint/no-deprecated -- Legacy UI usage retained during migration to design-system components. */
 import preview from "../../../../.storybook/preview";
 import { Dialog } from "@/src/components/ui/dialog";
-import { type Session } from "next-auth";
 import { SessionProvider } from "next-auth/react";
 import { expect, fn, spyOn, userEvent, within } from "storybook/test";
 
+import { createSession } from "@/src/__tests__/fixtures/session-factory";
 import { ApiKeyCreateDialogContent } from "./ApiKeyCreateDialogContent";
 
 const sessionWithRoleSelection = {
-  expires: "2999-01-01T00:00:00.000Z",
+  ...createSession({
+    expires: "2999-01-01T00:00:00.000Z",
+    environment: {
+      apiKeyProjectRoleSelectionEnabled: true,
+      apiKeyOrgRoleSelectionEnabled: true,
+    },
+  }),
   user: null,
-  environment: {
-    enableExperimentalFeatures: false,
-    selfHostedInstancePlan: null,
-    apiKeyProjectRoleSelectionEnabled: true,
-    apiKeyOrgRoleSelectionEnabled: true,
-  },
-} as unknown as Session;
+  principal: undefined,
+  policies: [],
+};
 
 const meta = preview.meta({
   component: ApiKeyCreateDialogContent,
@@ -126,20 +128,40 @@ export const CreatedOrganizationKey = meta.story({
     );
     await expect(body.textContent).not.toContain("pk-lf-");
     await expect(
-      screen.getByRole("link", { name: "tracing quickstart" }),
+      screen.getByRole("link", { name: "follow the tracing quickstart" }),
     ).toHaveAttribute(
       "href",
       "https://langfuse.com/docs/observability/get-started",
     );
+    await expect(body.textContent).toContain(
+      'npx skills add langfuse/skills --skill "langfuse"',
+    );
 
-    await userEvent.click(screen.getByRole("tab", { name: "API" }));
-    await expect(body.textContent).toContain("# lists all projects");
+    await selectMcpClient(screen, "Claude");
+    await expect(body.textContent).toContain("Authorization: Bearer");
+    await expect(body.textContent).not.toContain("Authorization: Basic");
+
+    await expect(body.textContent).toContain("claude mcp add langfuse");
+    await selectMcpClient(screen, "Codex");
     await expect(body.textContent).toContain(
-      "# requires a project id in the header",
+      "--bearer-token-env-var LANGFUSE_MCP_TOKEN",
     );
     await expect(body.textContent).toContain(
-      "langfuse-project-id: <your-project-id>",
+      "Add the export to your shell profile",
     );
+    await expect(body.textContent).not.toContain("# Add");
+    await expect(body.textContent).not.toContain(SECRET_KEY);
+
+    await selectMcpClient(screen, "Cursor");
+    await expect(
+      screen.getByRole("button", { name: "Add to Cursor" }),
+    ).toBeInTheDocument();
+    // The install link carries the key, so it is built on click and never rendered.
+    await expect(body.innerHTML).not.toContain("cursor-deeplink");
+    await expect(body.innerHTML).not.toContain(SECRET_KEY);
+
+    await selectMcpClient(screen, "Pi");
+    await expect(body.textContent).toContain("pi mcp add langfuse");
   },
 });
 
@@ -153,3 +175,20 @@ export const CreatedWithRole = meta.story({
     role: "MEMBER",
   },
 });
+
+/** selectMcpClient picks an MCP client tab, opening the overflow menu when the tab does not fit. */
+async function selectMcpClient(
+  screen: ReturnType<typeof within>,
+  name: string,
+) {
+  const tab = screen.queryByRole("tab", { name });
+  if (tab) {
+    await userEvent.click(tab);
+    return;
+  }
+  await userEvent.click(screen.getByRole("button", { name: "More tabs" }));
+  // The open dialog marks the shared popover layer aria-hidden.
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name, hidden: true }),
+  );
+}
