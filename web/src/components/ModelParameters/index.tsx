@@ -206,7 +206,7 @@ export const ModelParameters: React.FC<ModelParamsContext> = ({
               }}
               value={currentCombinedValue}
             >
-              <SelectTrigger className="h-8">
+              <SelectTrigger className="h-7">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
