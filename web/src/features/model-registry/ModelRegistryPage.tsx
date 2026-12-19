@@ -4,6 +4,7 @@ import { Download, PlusIcon } from "@langfuse/icons";
 import { StringParam, useQueryParams, withDefault } from "use-query-params";
 
 import Page from "@/src/components/layouts/Page";
+import { Banner } from "@/src/components/design-system/Banner/Banner";
 import { ConfirmationDialogController } from "@/src/components/design-system/ConfirmationDialogController/ConfirmationDialogController";
 import { DialogController } from "@/src/components/design-system/DialogController/DialogController";
 import { type AsyncTableData } from "@/src/components/design-system/table/Table";
@@ -14,7 +15,6 @@ import { RegistryModelsTable } from "@/src/features/model-registry/components/Re
 import { UpsertRegistryModelDialog } from "@/src/features/model-registry/components/UpsertRegistryModelDialog";
 import { ModelKindSchema } from "@/src/features/model-registry/modelKinds";
 import { type RegistryModelRow } from "@/src/features/model-registry/validation";
-import { showSuccessToast } from "@/src/features/notifications/showSuccessToast";
 import { useHasProjectAccess } from "@/src/features/rbac/utils/checkProjectAccess";
 import { usePaginationState } from "@/src/hooks/usePaginationState";
 import { api, reportTrpcErrorWithoutToast } from "@/src/utils/api";
@@ -98,16 +98,7 @@ export default function ModelRegistryPage() {
     onSuccess: () => utils.modelRegistry.invalidate(),
   });
   const importModels = api.modelRegistry.importFromConnections.useMutation({
-    onSuccess: async ({ created, skipped }) => {
-      await utils.modelRegistry.invalidate();
-      showSuccessToast({
-        operation: "modelRegistry.importFromConnections",
-        title: "Import complete",
-        description: `Added ${created} model${created === 1 ? "" : "s"}${
-          skipped > 0 ? `, ${skipped} already registered` : ""
-        }.`,
-      });
-    },
+    onSuccess: () => utils.modelRegistry.invalidate(),
     onError: (error) => reportTrpcErrorWithoutToast(error, "modelRegistry"),
   });
 
@@ -138,6 +129,35 @@ export default function ModelRegistryPage() {
           className="my-0"
         />
       </PageHeaderControlsPortal>
+      {importModels.data ? (
+        <div className="pb-2">
+          <Banner
+            variant="success"
+            role="status"
+            title="Import complete"
+            onDismiss={importModels.reset}
+          >
+            {`Added ${importModels.data.created} model${
+              importModels.data.created === 1 ? "" : "s"
+            }${
+              importModels.data.skipped > 0
+                ? `, ${importModels.data.skipped} already registered`
+                : ""
+            }.`}
+          </Banner>
+        </div>
+      ) : null}
+      {importModels.error ? (
+        <div className="pb-2">
+          <Banner
+            variant="error"
+            title="Import failed"
+            onDismiss={importModels.reset}
+          >
+            {importModels.error.message}
+          </Banner>
+        </div>
+      ) : null}
       <DialogController<{ model?: RegistryModelRow }>
         renderDialog={({ state, closeDialog }) => (
           <UpsertRegistryModelDialog

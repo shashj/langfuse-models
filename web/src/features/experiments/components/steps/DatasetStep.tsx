@@ -81,7 +81,7 @@ export const DatasetStep: React.FC<DatasetStepProps> = ({
               {selectedPromptName && selectedPromptVersion !== null && (
                 <Popover>
                   <PopoverTrigger asChild>
-                    <Button variant="outline" className="h-8">
+                    <Button variant="outline" className="h-7">
                       Expected columns
                     </Button>
                   </PopoverTrigger>
