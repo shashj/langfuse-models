@@ -24,7 +24,6 @@ import {
   modelHasKind,
   ModelKindSchema,
 } from "@/src/features/model-registry/modelKinds";
-import { showSuccessToast } from "@/src/features/notifications/showSuccessToast";
 import {
   CAPABILITY_KEYS,
   CAPABILITY_LABELS,
@@ -184,11 +183,6 @@ export function UpsertRegistryModelDialog({
   const upsert = api.modelRegistry.upsert.useMutation({
     onSuccess: async () => {
       await utils.modelRegistry.invalidate();
-      showSuccessToast({
-        operation: "modelRegistry.upsert",
-        title: model ? "Model updated" : "Model added",
-        description: "The model registry has been updated.",
-      });
       closeDialog();
     },
     onError: (error) =>
