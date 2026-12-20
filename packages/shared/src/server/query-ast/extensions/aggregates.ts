@@ -26,8 +26,6 @@ export function uniqExact(value: Expression<unknown>): ChExpression<number> {
 /**
  * ClickHouse `uniqCombined(value)`, an approximate distinct count with a
  * fixed-size state, more accurate than `uniq` and exact for small counts.
- *
- * @knipignore Keep this query compiler wrapper; it currently has only test callers.
  */
 export function uniqCombined(value: Expression<unknown>): ChExpression<number> {
   return aggregate("uniqCombined", [value]);
@@ -84,8 +82,6 @@ export function uniqIf(
 
 /**
  * ClickHouse `uniqCombinedIf(value, condition)`, see {@link uniqCombined}.
- *
- * @knipignore Keep this query compiler wrapper; it currently has only test callers.
  */
 export function uniqCombinedIf(
   value: Expression<unknown>,

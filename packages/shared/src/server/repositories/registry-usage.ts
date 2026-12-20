@@ -12,6 +12,7 @@ import {
   mapValue,
   notEmpty,
   uniqExact,
+  withoutDedup,
 } from "../query-ast/extensions";
 import { parseClickhouseUTCDateTimeFormat } from "./clickhouse";
 
@@ -49,6 +50,12 @@ export async function getGenerationUsageByPricingModel(props: {
   if (source === "observations") {
     const query = db
       .selectFrom("observations")
+      .$call(
+        withoutDedup(
+          ["observations"],
+          "uniqExact(id) counts each generation once across its row versions",
+        ),
+      )
       .select((eb) => [
         "internal_model_id as pricingModelId",
         ifNull(eb.ref("provided_model_name"), literal("")).as(

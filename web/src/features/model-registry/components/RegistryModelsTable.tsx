@@ -16,7 +16,7 @@ import {
   MODEL_KINDS,
   type ModelKind,
 } from "@/src/features/model-registry/modelKinds";
-import { numberFormatter } from "@/src/utils/numbers";
+import { formatNumber } from "@/src/fns/formatting/formatNumber.pure";
 import {
   type RegistryExperimentUsage,
   type RegistryModelUsage,
@@ -167,7 +167,11 @@ function getColumns(
       header: "Generations",
       headerTooltip: { description: USAGE_DESCRIPTION },
       emptyValue: NO_PRICING_MATCH,
-      formatter: (count) => numberFormatter(count, 0),
+      formatter: (count) =>
+        formatNumber(count, {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }),
       size: 130,
       enableHiding: true,
       getValue: (_, { row }) => {
@@ -182,7 +186,11 @@ function getColumns(
       header: "Experiments",
       headerTooltip: { description: EXPERIMENT_USAGE_DESCRIPTION },
       emptyValue: "-",
-      formatter: (count) => numberFormatter(count, 0),
+      formatter: (count) =>
+        formatNumber(count, {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }),
       size: 130,
       enableHiding: true,
       getValue: (_, { row }) => {
@@ -197,7 +205,11 @@ function getColumns(
       header: "Datasets",
       headerTooltip: { description: EXPERIMENT_USAGE_DESCRIPTION },
       emptyValue: "-",
-      formatter: (count) => numberFormatter(count, 0),
+      formatter: (count) =>
+        formatNumber(count, {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        }),
       size: 120,
       enableHiding: true,
       getValue: (_, { row }) => {
