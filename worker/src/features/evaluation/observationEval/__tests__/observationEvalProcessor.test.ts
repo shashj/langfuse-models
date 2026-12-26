@@ -71,7 +71,7 @@ vi.mock("@langfuse/shared/src/server", async () => {
   return {
     ...actual,
     buildDeterministicEvalScoreIds,
-    createTraceTranscriptStorage: () => ({ get: getStoredTranscript }),
+    createTranscriptStorage: () => ({ get: getStoredTranscript }),
     extractObservationVariables,
     logger: {
       debug: vi.fn(),
@@ -457,8 +457,21 @@ describe("processEval", () => {
       );
     });
 
-    it("extracts the threads variable for code evaluators on trace transcript jobs", async () => {
-      setupV2Job();
+    const userParts = [{ type: "text", text: "Where is my order?" }];
+    const assistantParts = [{ type: "text", text: "It ships today." }];
+    const expectedThreadsVariable = {
+      var: "threads",
+      value: [
+        {
+          messages: [
+            { role: "user", parts: userParts },
+            { role: "assistant", parts: assistantParts },
+          ],
+        },
+      ],
+    };
+
+    const setupCodeTranscriptJob = () => {
       (
         prisma.evaluationRuleEvaluatorAssignment.findFirst as Mock
       ).mockResolvedValue({
@@ -478,8 +491,6 @@ describe("processEval", () => {
           ],
         },
       });
-      const userParts = [{ type: "text", text: "Where is my order?" }];
-      const assistantParts = [{ type: "text", text: "It ships today." }];
       getStoredTranscript.mockResolvedValue({
         traceContext: { environment: "production" },
         transcript: {
@@ -501,6 +512,11 @@ describe("processEval", () => {
           ],
         },
       });
+    };
+
+    it("extracts the threads variable for code evaluators on trace transcript jobs", async () => {
+      setupV2Job();
+      setupCodeTranscriptJob();
 
       await processEval({
         event: {
@@ -520,19 +536,66 @@ describe("processEval", () => {
       expect(executeCodeBasedEvaluation).toHaveBeenCalledWith(
         expect.objectContaining({
           targetType: "trace",
-          extractedVariables: [
-            {
-              var: "threads",
-              value: [
-                {
-                  messages: [
-                    { role: "user", parts: userParts },
-                    { role: "assistant", parts: assistantParts },
-                  ],
-                },
-              ],
-            },
-          ],
+          extractedVariables: [expectedThreadsVariable],
+        }),
+      );
+    });
+
+    it("scores a session transcript job on the session", async () => {
+      // Session executions carry no target on their row; the payload has it.
+      (prisma.jobExecution.findFirst as Mock).mockResolvedValue({
+        ...createMockJobExecution({
+          id: jobExecutionId,
+          projectId,
+          jobConfigurationId: rule.id,
+        }),
+        jobInputTraceId: null,
+        jobInputObservationId: null,
+      });
+      setupCodeTranscriptJob();
+      const uploadScore = vi
+        .fn<EvalExecutionDeps["uploadScore"]>()
+        .mockResolvedValue(undefined);
+
+      await processEval({
+        event: {
+          type: "session-transcript",
+          projectId,
+          jobExecutionId,
+          sessionId: "session-abc",
+          revision: "1",
+          transcriptS3Path: "transcripts/session-abc.json",
+          evaluatorId: evaluator.id,
+          evaluationRuleId: rule.id,
+        },
+        executionType: EvalTemplateType.CODE,
+        deps: createMockProcessorDeps({
+          evalExecutionDeps: createMockEvalExecutionDeps({ uploadScore }),
+        }),
+      });
+
+      expect(getStoredTranscript).toHaveBeenCalledWith(
+        "transcripts/session-abc.json",
+      );
+      expect(executeCodeBasedEvaluation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          targetType: "session",
+          extractedVariables: [expectedThreadsVariable],
+          executionMetadata: expect.objectContaining({
+            target_session_id: "session-abc",
+          }),
+        }),
+      );
+      expect(uploadScore).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: expect.objectContaining({
+            body: expect.objectContaining({
+              sessionId: "session-abc",
+              traceId: null,
+              observationId: null,
+              environment: "production",
+            }),
+          }),
         }),
       );
     });
