@@ -41,8 +41,18 @@ const CONNECTION_LABELS: Record<RegistryConnectionStatus, string | undefined> =
     no_connection: undefined,
   };
 
+// An entry on the organization's connection says so, as that connection is managed elsewhere.
+const ORGANIZATION_SUFFIX = " (organization)";
+
+function getConnectionLabel(row: RegistryModelRow): string | undefined {
+  const label = CONNECTION_LABELS[row.connection];
+  return label && row.connectionScope === "organization"
+    ? `${label}${ORGANIZATION_SUFFIX}`
+    : label;
+}
+
 const CONNECTION_DESCRIPTION =
-  "Connected: an LLM connection with this provider name lists the model. Model not listed: the connection exists, but the model is not in its model list. Experiments can still use it, but the playground does not pre-fill it and the model dropdowns do not offer it; add it as a custom model on the connection to pick it there. No connection: no LLM connection has this provider name.";
+  "Connected: an LLM connection with this provider name lists the model. The project's connection runs it, or else the organization's, marked (organization). Model not listed: the connection exists, but the model is not in its model list. Experiments can still use it, but the playground does not pre-fill it and the model dropdowns do not offer it; add it as a custom model on the connection to pick it there. No connection: no LLM connection has this provider name.";
 
 const PRICING_DESCRIPTION =
   "The model definition that prices this model. Langfuse matches it from the model ID, the same way it prices a generation, unless you pick one when you edit the model.";
@@ -135,16 +145,18 @@ function getColumns(
     // badge, because that one can be fixed. With a full catalogue most rows have no connection,
     // and a badge on each of them would drown out the others.
     createBadgeTableColumn<RegistryModelRow>({
-      accessorFn: (row) => CONNECTION_LABELS[row.connection],
+      accessorFn: getConnectionLabel,
       id: "connection",
       header: "Connection",
       headerTooltip: { description: CONNECTION_DESCRIPTION },
       nullValue: "No connection",
-      size: 140,
+      size: 200,
       range: "semantic",
       getBadge: (value) => ({
         value,
-        variant: value === CONNECTION_LABELS.available ? "success" : "warning",
+        variant: value.startsWith(CONNECTION_LABELS.available ?? "")
+          ? "success"
+          : "warning",
       }),
     }),
     createDateTableColumn<RegistryModelRow>({

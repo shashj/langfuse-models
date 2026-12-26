@@ -283,6 +283,60 @@ describe("model registry tRPC router", () => {
     expect(one.connection).toBe("model_not_listed");
   });
 
+  it("runs an entry on the organization's connection unless the project has one of that name", async () => {
+    const { projectId, org, caller } = await createCaller();
+    const connection = {
+      provider: "shared-openai",
+      adapter: "openai",
+      secretKey: "not-a-real-secret",
+      displaySecretKey: "...cret",
+      customModels: ["shared-model"],
+      withDefaultModels: false,
+    };
+    await prisma.llmApiKeys.create({
+      data: { ...connection, organizationId: org.id },
+    });
+    const entry = await caller.modelRegistry.upsert(
+      baseModel(projectId, {
+        provider: "shared-openai",
+        modelId: "shared-model",
+      }),
+    );
+    const noConnection = await caller.modelRegistry.upsert(
+      baseModel(projectId, { provider: "no-such-connection", modelId: "x" }),
+    );
+    const read = async () =>
+      (
+        await caller.modelRegistry.getAll({
+          projectId,
+          searchString: "",
+          page: 0,
+          limit: 50,
+        })
+      ).models;
+
+    expect(await read()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: entry.id,
+          connection: "available",
+          connectionScope: "organization",
+        }),
+        expect.objectContaining({
+          id: noConnection.id,
+          connection: "no_connection",
+          connectionScope: null,
+        }),
+      ]),
+    );
+
+    await prisma.llmApiKeys.create({ data: { ...connection, projectId } });
+    expect(
+      (await caller.modelRegistry.getById({ projectId, id: entry.id }))
+        .connectionScope,
+    ).toBe("project");
+  });
+
   it("lists for a picker only active entries that a connection can run", async () => {
     const { projectId, caller } = await createCaller();
     await prisma.llmApiKeys.create({

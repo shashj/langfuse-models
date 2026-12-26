@@ -217,7 +217,10 @@ export function TopicSetupFlowDialog({
                 }
               />
               {managedModels ? (
-                <ManagedTopicModels models={managedModels} />
+                <ManagedTopicModels
+                  models={managedModels}
+                  renderModelInfo={renderModelInfo}
+                />
               ) : (
                 <section className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

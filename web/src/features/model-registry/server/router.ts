@@ -26,7 +26,8 @@ import {
   saveRegistryModel,
 } from "@/src/features/model-registry/server/registryModelService";
 import {
-  type RegistryConnectionStatus,
+  type RegistryConnection,
+  type RegistryConnectionScope,
   RegistryModelListInputSchema,
   UpsertRegistryModelSchema,
 } from "@/src/features/model-registry/validation";
@@ -65,9 +66,10 @@ type ProjectOwner = {
 };
 
 /**
- * Which `provider` + `modelId` pairs an effective LLM connection can run, and which providers have
- * one. Decision-only connections, the decision models a text adapter serves and the default
- * embedding models are included: the registry holds them under their own kind.
+ * Which `provider` + `modelId` pairs an effective LLM connection can run, which providers have
+ * one, and whether that connection is the project's or the organization's. Decision-only
+ * connections, the decision models a text adapter serves and the default embedding models are
+ * included: the registry holds them under their own kind.
  */
 async function getRunnableModelKeys(owner: ProjectOwner) {
   const { data } =
@@ -76,29 +78,31 @@ async function getRunnableModelKeys(owner: ProjectOwner) {
       includeDecisionModels: true,
     });
   const keys = new Set<string>();
-  const providers = new Set<string>();
+  const scopes = new Map<string, RegistryConnectionScope>();
   for (const connection of data) {
-    providers.add(connection.provider);
+    scopes.set(connection.provider, connection.scope ?? "project");
   }
   for (const { provider, modelId } of connectionModelsWithKinds(data)) {
     keys.add(`${provider}::${modelId}`);
   }
-  return { keys, providers, connections: data };
+  return { keys, scopes, connections: data };
 }
 
 const runnableKey = (provider: string, modelId: string) =>
   `${provider}::${modelId}`;
 
-function getConnectionStatus(
-  runnable: { keys: Set<string>; providers: Set<string> },
+function getConnection(
+  runnable: { keys: Set<string>; scopes: Map<string, RegistryConnectionScope> },
   entry: { provider: string; modelId: string },
-): RegistryConnectionStatus {
-  if (runnable.keys.has(runnableKey(entry.provider, entry.modelId))) {
-    return "available";
-  }
-  return runnable.providers.has(entry.provider)
-    ? "model_not_listed"
-    : "no_connection";
+): RegistryConnection {
+  const scope = runnable.scopes.get(entry.provider);
+  if (!scope) return { status: "no_connection", scope: null };
+  return {
+    status: runnable.keys.has(runnableKey(entry.provider, entry.modelId))
+      ? "available"
+      : "model_not_listed",
+    scope,
+  };
 }
 
 export const modelRegistryRouter = createTRPCRouter({
@@ -158,7 +162,7 @@ export const modelRegistryRouter = createTRPCRouter({
         models: rows.map((row) =>
           toRegistryModelRow(
             row,
-            getConnectionStatus(runnable, row),
+            getConnection(runnable, row),
             pricing ? (pricing.get(row.id) ?? null) : undefined,
           ),
         ),
@@ -239,7 +243,7 @@ export const modelRegistryRouter = createTRPCRouter({
       });
       return toRegistryModelRow(
         row,
-        getConnectionStatus(runnable, row),
+        getConnection(runnable, row),
         pricing.get(row.id) ?? null,
       );
     }),
@@ -283,7 +287,7 @@ export const modelRegistryRouter = createTRPCRouter({
         include: registryModelInclude,
       });
       return row
-        ? toRegistryModelRow(row, getConnectionStatus(runnable, row), undefined)
+        ? toRegistryModelRow(row, getConnection(runnable, row), undefined)
         : null;
     }),
 

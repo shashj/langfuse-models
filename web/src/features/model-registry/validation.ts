@@ -104,6 +104,15 @@ export type RegistryConnectionStatus =
   | "model_not_listed"
   | "no_connection";
 
+/** Whose LLM connection runs an entry: the project's, or else the organization's. */
+export type RegistryConnectionScope = "project" | "organization";
+
+export type RegistryConnection = {
+  status: RegistryConnectionStatus;
+  /** Null when no connection has the entry's provider name. */
+  scope: RegistryConnectionScope | null;
+};
+
 export type RegistryModelRow = {
   id: string;
   provider: string;
@@ -120,6 +129,8 @@ export type RegistryModelRow = {
   // Null when no definition prices the entry. Absent when the list was read without pricing.
   pricingModel?: RegistryPricing | null;
   connection: RegistryConnectionStatus;
+  /** Null when no connection has the entry's provider name. */
+  connectionScope: RegistryConnectionScope | null;
   createdAt: Date;
   updatedAt: Date;
 };

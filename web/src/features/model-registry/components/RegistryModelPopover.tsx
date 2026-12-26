@@ -75,7 +75,15 @@ function RegistryModelDetails({
         value={data.kinds.map((kind) => MODEL_KIND_LABELS[kind]).join(", ")}
       />
       <Row label="Status" value={data.status} />
-      <Row label="Connection" value={connectionProblem?.summary ?? "Can run"} />
+      <Row
+        label="Connection"
+        value={
+          connectionProblem?.summary ??
+          (data.connectionScope === "organization"
+            ? "Can run, on the organization's connection"
+            : "Can run")
+        }
+      />
       {modelHasKind(data.kinds, "embedding") ? (
         <>
           <Row

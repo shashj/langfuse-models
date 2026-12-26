@@ -1,3 +1,4 @@
+import { type ReactNode } from "react";
 import {
   TOPICS_MODEL_SLOT_DETAILS,
   TOPICS_MODEL_SLOTS,
@@ -8,8 +9,11 @@ import { topicModelsReady } from "./topic-setup-flow";
 
 export function ManagedTopicModels({
   models,
+  renderModelInfo,
 }: {
   models: TopicsModelSettings;
+  /** What to show beside a slot's model, such as whether the registry lists it. */
+  renderModelInfo?: (model: { provider: string; model: string }) => ReactNode;
 }) {
   return (
     <section className="ph-no-capture flex min-w-0 flex-col gap-2 text-sm">
@@ -32,6 +36,11 @@ export function ManagedTopicModels({
                 {slot === "embedding" && model
                   ? ` · ${models.embeddingDimensions} dimensions`
                   : null}
+                {model ? (
+                  <span className="ml-2 inline-flex align-middle">
+                    {renderModelInfo?.(model)}
+                  </span>
+                ) : null}
               </dd>
             </div>
           );

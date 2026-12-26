@@ -309,7 +309,10 @@ export function ConfigureTopicsDialog(props: ConfigureTopicsDialogProps) {
                 />
               ) : null}
               {managedModels ? (
-                <ManagedTopicModels models={managedModels} />
+                <ManagedTopicModels
+                  models={managedModels}
+                  renderModelInfo={renderModelInfo}
+                />
               ) : (
                 <SettingsSection
                   title="Models"
@@ -344,7 +347,8 @@ export function ConfigureTopicsDialog(props: ConfigureTopicsDialogProps) {
                     onConfigureProviders={onConfigureProviders}
                     onSelect={(model) => {
                       setEmbedding(model);
-                      const registryDimensions = embeddingDimensionsFor?.(model);
+                      const registryDimensions =
+                        embeddingDimensionsFor?.(model);
                       const nextDimensions =
                         registryDimensions === undefined
                           ? dimensions
