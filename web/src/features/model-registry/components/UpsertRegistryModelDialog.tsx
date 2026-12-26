@@ -262,7 +262,7 @@ export function UpsertRegistryModelDialog({
             control={form.control}
             name="provider"
             label="Provider"
-            description="Name of the LLM connection that runs this model."
+            description="Name of the LLM connection that runs this model: the project's, or else the organization's."
             placeholder="e.g. openai"
           />
           <Form.InputField

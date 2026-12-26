@@ -7,7 +7,7 @@ import {
 import {
   RegistryModelCapabilitiesSchema,
   RegistryModelStatusSchema,
-  type RegistryConnectionStatus,
+  type RegistryConnection,
   type RegistryModelRow,
   type RegistryPricing,
 } from "@/src/features/model-registry/validation";
@@ -22,7 +22,7 @@ type RegistryModelWithPricing = Prisma.RegistryModelGetPayload<{
 
 export function toRegistryModelRow(
   row: RegistryModelWithPricing,
-  connection: RegistryConnectionStatus,
+  connection: RegistryConnection,
   pricing: RegistryPricing | null | undefined,
 ): RegistryModelRow {
   const status = RegistryModelStatusSchema.safeParse(row.status);
@@ -47,7 +47,8 @@ export function toRegistryModelRow(
     defaultParams:
       row.defaultParams && defaultParams.success ? defaultParams.data : null,
     pricingModel: pricing,
-    connection,
+    connection: connection.status,
+    connectionScope: connection.scope,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
