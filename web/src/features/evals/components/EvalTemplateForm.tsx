@@ -701,7 +701,7 @@ const InnerEvalTemplateForm = (props: {
                               </a>
                             </>
                           }
-                          className="text-sm font-normal"
+                          labelEmphasis="normal"
                         />
                       </FormDescription>
                     </div>
