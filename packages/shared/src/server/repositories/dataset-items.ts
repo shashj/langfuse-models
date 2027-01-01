@@ -1511,7 +1511,7 @@ export async function getDatasetItemInputStats(params: {
   const filterCondition = tableColumnsToSqlFilterAndPrefix(
     params.filterState,
     datasetItemsFilterCols,
-    "dataset_item_events",
+    "dataset_items",
   );
 
   const versionCondition = params.version
